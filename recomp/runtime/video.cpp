@@ -935,6 +935,7 @@ void log_wide_overlays(u32 fill) {
 uint32_t extract_next_seq() { static uint32_t n = 0; return ++n; }
 // Who is fighting (fighter number and version of each side), so tools/extract_art.py can work out
 // whose picture a fighter-specific graphic is: the one fighter present every time it was seen.
+// STILL SAMSHO 64'S ADDRESSES (only used with FATFURWA_EXTRACT; find Fatal Fury's before using it).
 // The second fighter is read from 0x8006A508, the opponent actually in the arena (11 Yuga, 12 Gandara,
 // 13 the puppet boss): the chosen-fighter word at 0x8006A864 keeps the ladder's opponent when a debug dip
 // or the boss ladder puts someone else there.

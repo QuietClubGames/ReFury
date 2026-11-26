@@ -224,7 +224,8 @@ bool read_hook(uint32_t pa, uint32_t& v) {
     case 0x1F701254: v = 0; return true;                   // DMA status: idle
     // tcram 0x48: vblank status. All ones during vblank, as in MAME (its VBLANK port is 0xFFFFFFFF). Buriki One
     // only tests bit 0; Samurai Shodown 64 compares the low half with 0xFFFF before it uploads palettes
-    // (func_800C52C4), so with just bit 0 it never loaded a single colour.
+    // (func_800C52C4), so with just bit 0 it never loaded a single colour. Fatal Fury reads it too (checked
+    // 2026-11-26); all ones is what MAME gives, so it is right for every game.
     case 0x20208048: v = g_in_vblank ? 0xFFFFFFFFu : 0; return true;
     case 0x20300218: v = 0; return true;                   // 3D display list status: ready
     case 0x68000000: case 0x68000004: case 0x68000008: case 0x6800000C:

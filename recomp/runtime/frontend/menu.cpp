@@ -234,7 +234,7 @@ static const Item k_display[] = {
     CHOICE("Display mode", "Borderless keeps alt-tab instant. Exclusive takes over the monitor. Alt+Enter / F11 also switch.", get_display_mode, set_display_mode, k_mode, nullptr),
     DCHOICE("Window size", "Size of the window when not in full screen.", get_window_size, set_window_size, count_winsizes, name_winsize, windowed),
     DCHOICE("Monitor", "Which display to use for full screen (and to place the window on).", get_monitor, set_monitor, count_monitors, name_monitor, nullptr),
-    CHOICE("Picture shape", "The arcade monitor was 4:3. Widescreen shows more of the arena at the sides in fights (needs Enhanced graphics).", get_aspect, set_aspect, k_aspect, nullptr),
+    CHOICE("Picture shape", "The arcade monitor was 4:3. Widescreen shows more of the arena at the sides in fights (needs Enhanced graphics; still in progress, see the Widescreen page).", get_aspect, set_aspect, k_aspect, nullptr),
     CHOICE("Graphics", "Enhanced redraws the 3D on your graphics card at high resolution. F9 switches while playing.", get_graphics, set_graphics, k_graphics, nullptr),
     CHOICE("Quality", "Auto picks the sharpest setting your PC can hold at full speed and steps down if it ever can't.", get_quality, set_quality, k_quality, enhanced_on),
     CHOICE("Screen filter", "Sharp, smooth, simple scanlines, or the look of an arcade monitor: CRT (flat) or CRT (curved, like the tube's glass).", get_filter, set_filter, k_filter, nullptr),
@@ -245,16 +245,14 @@ static const Item k_display[] = {
 // Widescreen fights (Display > Picture shape: Widescreen). The big pictures that fill the arcade screen in a
 // fight stop at the old 4:3 edges: each kind can be left 4:3, stretched, or have only its outer parts stretched.
 #define W2D_HOW " Arcade 4:3 leaves it as drawn, Stretched fills the screen, Edges stretched keeps the middle as drawn and pulls only the outer parts out."
+// Fatal Fury: widescreen is still being done (NOTES.md). The fights already show more of the arena at the
+// sides, but the health bars stay in the middle and some backgrounds have a bad patch at the right edge.
+// SamSho 64's rows (health bars at the edges, and its screen-filling pictures: sword clash, super move and
+// so on) are left out until this game's own are found; their settings stay in settings.cpp, unused.
+static const char* info_wide_wip(void) { return "In progress"; }
 static const Item k_widescreen[] = {
-    CHOICE("Health bars", "Where the health bars and gauges sit in widescreen fights: where the arcade put them, or out at the edges of the screen.", get_hud_edges, set_hud_edges, k_hud, widescreen_on),
-    CHOICE("Sword clash", "Both fighters' faces, one at each side, when the swords lock." W2D_HOW " Faces moved out slides each face, as drawn, out to its own edge of the screen.", get_w2d_clash, set_w2d_clash, k_wide2d_clash, widescreen_on),
-    CHOICE("Round won portrait", "The winner's portrait over the fight while the loser lies on the floor." W2D_HOW, get_w2d_round_won, set_w2d_round_won, k_wide2d, widescreen_on),
-    CHOICE("Super move", "The ink drawing of the fighter, then the bright flash." W2D_HOW, get_w2d_super, set_w2d_super, k_wide2d, widescreen_on),
-    CHOICE("Match decided", "The red screen with the black ink figure, and what follows it." W2D_HOW, get_w2d_decided, set_w2d_decided, k_wide2d, widescreen_on),
-    CHOICE("End-of-match close-up", "The black-and-white close-up of the winner." W2D_HOW, get_w2d_end, set_w2d_end, k_wide2d, widescreen_on),
-    CHOICE("Background change", "The fight's background turning another colour or pattern during a special move." W2D_HOW, get_w2d_background, set_w2d_background, k_wide2d, widescreen_on),
+    INFO("Widescreen", "Work in progress: fights show more of the arena at the sides, but the health bars stay in the middle and some backgrounds are not finished at the right edge.", info_wide_wip),
     CHOICE("Sides outside fights", "The title, character select, versus and other screens stay 4:3. The sides can be black, or filled with a darkened, blurred copy of the picture.", get_wide_sides, set_wide_sides, k_sides, widescreen_on),
-    CHOICE("Everything else", "Other flashes, glows and wipes that fill the arcade screen. Your own widescreen pictures from the widescreen_art folder are always used where you have them." W2D_HOW, get_wide_2d, set_wide_2d, k_wide2d, widescreen_on),
 };
 static const Item k_audio[] = {
     SLIDER("Volume", "Music, voices and effects (the arcade board mixes them together).", get_volume, set_volume, 0, 100, 5),

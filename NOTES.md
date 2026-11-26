@@ -83,15 +83,16 @@ the other HNG64 games:
    61.65; one setting in `product.h` if a real board says otherwise.
 6. ~~Raster interrupt and the floor split~~: done (section "the floor"). Still to check against MAME:
    the exact row of the split, and the enhanced (Direct3D) picture in a window.
-7. ~~Default save memory~~: done (same section). Open: switching region in the menu with an existing
-   `nvram.bin` keeps the old region's bytes (MAME does the same; check whether the game minds).
+7. ~~Default save memory~~: done (same section). ~~Switching region with an existing `nvram.bin`~~:
+   the game doesn't mind (section "checks while the owner was away").
 8. **Game-specific runtime bits still SamSho 64's** (all marked or listed here):
    - ~~`hw.cpp` game-option table~~, ~~first-boot violence default~~, ~~`netplay.cpp` `WAIT_SP`~~,
-     ~~controls~~: done (section "arcade options, controls..."). Still in `hw.cpp`: SamSho's debug-dip
-     offsets and the vblank-status quirk (tcram 0x48; check it does no harm here).
-   - `menu_art.cpp`: switched off. Find fatfurwa's select-screen illustrations (a tilemap layer, not
-     sprites) for the pause-menu picture.
-   - The menu's Widescreen page still lists SamSho's full-screen pictures (sword clash, etc.).
+     ~~controls~~, ~~`hw.cpp` leftovers~~: done (sections "arcade options, controls..." and "checks
+     while the owner was away").
+   - `menu_art.cpp`: switched off. The select-screen pictures are sprites (section "checks while the
+     owner was away"); the table of first tiles and sizes per fighter is still to find.
+   - ~~The menu's Widescreen page lists SamSho's pictures~~: cut down to what works. Widescreen itself:
+     health bars, and the right-edge patch in some arenas.
    - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
      (`video3d_arena`). Fatal Fury's floor is a tilemap, so widescreen will probably work like ReBuriki's
      (widen the tilemaps, move the HUD sprites) rather than ReSho 64's.
@@ -102,8 +103,9 @@ the other HNG64 games:
    - Comments throughout still describe SamSho 64; fix them as each part is redone.
 9. **Unlock Geese and Xiangfei** as a menu option (like ReBuriki's "Unlock Silber")? The owner's call:
    in ReSho 64 the hidden bosses were left out.
-10. Setup art and icon (`setup_art.png`, `icon_art.png` in the root), and a git history. The folder is a
-    git repository with nothing committed yet.
+10. Setup art and icon (`setup_art.png`, `icon_art.png` in the root): the owner's to supply. ~~Git
+    history~~ and ~~an installer test~~: done (Setup works end to end, section "checks while the owner
+    was away").
 
 ## 2026-11-26: function discovery and first boot
 
@@ -304,7 +306,65 @@ real PCs.
 **Menu art: not found yet.** On the select screen the sprite list (`FATFURWA_SPRITES=4000`) has only the
 small boxes and name plates; the big illustration must be a tilemap layer. `menu_art.cpp` now builds
 nothing (`kRecipeKnown = false`) instead of reading SamSho's table, and says so once in the log. The menu
-still takes a `menu_art.png` next to the exe.
+still takes a `menu_art.png` next to the exe. (Wrong: see the next section. Frame 4000 was already past
+the select screen.)
+
+## 2026-11-26: checks while the owner was away
+
+All headless or scripted; no human play yet.
+
+**`hw.cpp` leftovers.** The "SamSho debug-dip offsets" in the to-do list don't exist any more (nothing
+reads SamSho's addresses in `hw.cpp`). tcram 0x48 (vblank status): Fatal Fury does read it (a temporary
+log showed reads in and out of vblank); all ones during vblank is what MAME returns, so it stays, with the
+comment saying so. The only SamSho RAM addresses left anywhere are in `video.cpp`'s `extract_who()`, used
+only by the `FATFURWA_EXTRACT` art tool; marked there.
+
+**Language from the menu**: works, and takes effect straight away. Game page > Language > Japanese wrote
+nvram 0x2028 = 0 (and only that, with the checksum redone), and the attract mode's "How to play" captions
+then came out in Japanese; the English run shows "A Button : Punch" etc. So the Japanese captions seen
+earlier were the old, wrongly loaded save memory. (Note for scripted menu tests: rows that are switched
+off, like "Restart now to apply", are skipped, and the row after the last one wraps to the first. The US
+default really has FREEPLAY = 0.)
+
+**Region with an existing save file**: booting the Japan BIOS (`brom1.bin`) with a save file made under
+the US BIOS works: Japanese warning screen, the Japanese title logo, "SNK CORPORATION" copyright, and the
+saved settings (English) are kept. The game doesn't mind the other region's bytes.
+
+**Widescreen, as it stands**: in fights the background and floor already reach the sides (the tilemaps
+are widened and the 3D arena too), but the health bars stay in the middle (the "health bars at the edges"
+option looks for SamSho's HUD and does nothing here), and some arenas show a bad grid patch at the right
+edge (Cosmic Bowling, top right, past x = 670 of 768): an unwritten part of a tilemap. The Widescreen page
+now has only an "In progress" line and "Sides outside fights"; SamSho's rows (health bars, sword clash,
+super move, ...) are out of the menu, their settings still parsed in `settings.cpp`. Picture shape's
+help text says widescreen is in progress.
+
+**Installer, end to end**: `make_package.py` (89 source files, 311 MB unpacked, 78 MB zipped; no game data
+in it, checked by name), unzipped to a clean folder, `Setup.exe /rom= /bios= /dest= /silent /noshortcuts
+/noregister` with PATH cut to Windows' own folders: unpacked the ROMs, translated, compiled 48 files with
+28 jobs, linked, ran its own test and installed `ReFury.exe`. That exe and the developer build give the
+same RAM fingerprint after 5000 frames of the scripted game (A2E8033754231F52). Setup still has no picture
+or icon (`setup_art.png`, `icon_art.png` in the root, the owner's to supply).
+
+**Menu art: the select-screen pictures are sprites after all.** At frame 3800 of the scripted run
+(`nettest/host.txt`; select screen roughly 3650-3900) the sprite list holds each fighter's half-body
+picture as two 256-colour blocks of sequential tiles, plus smaller ones on top:
+- left (1P) at x 0: y 0x30 then y 0xB0; right at x 0x140: y 0x20 then y 0xB0 (sprite `pos` is y << 16 | x);
+- `ctl` low byte = (columns - 1) << 4 | (rows - 1), e.g. C7 = 13 x 8, D9 = 14 x 10; each 256-colour tile takes
+  two tile numbers, so the next block starts at tile + columns * rows * 2;
+- seen: 0x872A (16x8) + 0x882A (16x10), palette bank 8 (the fighter under the cursor first, likely
+  Terry); Andy 0x896A (13x8) + 0x8A3A (14x10), bank 8, tile word has 0x02000000 set (flipped, on the 1P
+  side); Mai 0x8DC6 (11x9) + 0x8E8C (11x10), bank 0xE. Andy starts exactly where the 0x872A pair ends, so
+  the pictures lie one after another in the sprite ROM.
+- Smaller blocks drawn over them at the same time (0x0210BE3C / 0x0010C0C4, sizes 77/89 and 57/59) are
+  probably the lower half or the arms.
+- The 3D list on that screen is only the spinning globe.
+Not found yet: the table giving each fighter's first tile and block sizes. The tile numbers are not in the
+program ROM as 32-bit words, 16-bit words, halved or counted from 0x8000, and the size codes (F7 F9 C7 D9)
+aren't stored as a run at any stride up to 32. The RAM copies at 0x800E66E0/0x800E86E0/0x800EA6E0 are the
+game's three sprite list buffers; 0x800D8740 is just a counting table. Next step: find the code that
+fills those buffers on the select screen (it gets the tile from somewhere: probably an animation-frame
+record with a different layout) and the palettes (look the select screen's palette bank 8 / 0xE colours
+up in the program ROM, as was done for ReSho 64).
 
 ### Parked: the PlayStation version (SLUS-01001)
 

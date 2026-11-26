@@ -169,10 +169,11 @@ float4 ps(VO i) : SV_Target {
     float3 b = smooth_2d ? below.Sample(sl, uvc).rgb : below.Sample(sp, uvc).rgb;
     float3 col = b;
     if (enable3d > 0.5) {
-        // MAME: 3D buffer row = (picture line - top) * 512 / shown lines, column = x + xscroll (wrapping at 512)
+        // 3D buffer row = picture line * 512 / VIDEO_H (all the board's lines, the shown ones from pic_y0, like
+        // the 2D layers; video.cpp draw_3d_layer says why not MAME's way), column = x + xscroll (wrapping at 512)
         float4 c;
-        if (wide > 1.001) c = hd.Sample(slc, float2(i.uv.x + xscroll / (512.0 * wide), i.uv.y));
-        else c = hd.Sample(sl, float2(frac((uv.x * 512.0 + xscroll) / 512.0), uv.y));
+        if (wide > 1.001) c = hd.Sample(slc, float2(i.uv.x + xscroll / (512.0 * wide), uvc.y));
+        else c = hd.Sample(sl, float2(frac((uv.x * 512.0 + xscroll) / 512.0), uvc.y));
         col = c.rgb + col * (1.0 - c.a);       // premultiplied (see the polygon shader)
     }
     // In-front 2D layer: alpha encodes how it combines with what's behind:
@@ -392,7 +393,8 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
         video_set_widen_2d(widescreen && force2d, modes);
     }
 
-    // 3D target: the 512x512 buffer covers the shown picture (MAME: row = (line - top) * 512 / height).
+    // 3D target: the 512x512 buffer covers all VIDEO_H lines of the picture, of which PICTURE_H are shown
+    // (video.cpp draw_3d_layer).
     // Quality Auto = the output resolution; presets = a fixed multiple of the arcade's 512 lines.
     // If the graphics card can't provide a target that big (Extreme in widescreen is over a gigabyte with
     // anti-aliasing), step down a preset at a time and remember the limit, instead of dropping to the

@@ -366,6 +366,30 @@ fills those buffers on the select screen (it gets the tile from somewhere: proba
 record with a different layout) and the palettes (look the select screen's palette bank 8 / 0xE colours
 up in the program ROM, as was done for ReSho 64).
 
+## 2026-11-26: intro letterbox (where the 3D sits on the screen)
+
+The owner saw in the intro that Geese's walking legs were cut off above the shins, with the background
+showing where the top of his trousers should be. The same thing was on every letterboxed shot: the
+helipad and the helicopter's rotor were cut off by a straight line too.
+
+**Cause.** The intro draws its letterboxed shots with a second 3D window, +-144 lines
+(`FATFURWA_LOG3D`: packet words 12-13 = 0090 / FF70), next to the full-screen one (+-224). The 2D black
+bars leave picture lines 81-367 open (shown rows 65-351), which is that window placed on the board's
+448-line picture (lines 80-367). The runtime followed MAME and spread the 512-line 3D buffer over the 432
+*shown* lines, which put the 3D 8 lines low and 4% short. The window then began at shown row 77, so
+rows 65-76 had the background and no 3D.
+
+**Fix** (`video.cpp` `draw_3d_layer`, `hd3d.cpp` composite): the 3D buffer covers all 448 lines and the
+top 16 are hidden like the 2D picture's (3D row = line * 512 / 448). This is a deviation from MAME. The
+letterbox lining up exactly is the reason, together with the game's full-screen 3D window being +-224, i.e.
+448 lines. Checked: the intro (feet, helipad, Geese and his men), the title, how to play, select and a
+fight (Terry against Toji Sakata), in both the software and the enhanced picture. The bottom of the 3D is where
+it was, and things higher up sit up to 16 lines higher and are 4% taller. Nothing looked wrong; worth a
+look against footage of the real board.
+
+The owner also mentioned a small flickering line in the intro. Not found in the saved frames; most likely
+it was the hard edge of that same cut-off strip (on the helicopter and helipad shots). To check by eye.
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:

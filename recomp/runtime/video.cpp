@@ -716,16 +716,22 @@ void mixsprites_test(u16 priority, int y) {
 // ---- 3D layer composite (MAME screen_update middle part) ----------------------------------
 u32 m_fbscroll0() { return hw_phys_words(0x30000008)[0]; }
 
+// DEVIATION FROM MAME. MAME spreads the 512-line 3D buffer over the shown lines only (row = (line - top)
+// * 512 / shown lines). This game shows lines 16-447 of the board's 448, and with MAME's way its 3D comes
+// out 8 lines low and 4% short against the 2D picture. Here the buffer covers all 448 lines and the top 16
+// are hidden like the 2D ones. The intro shows it: its letterboxed shots set a 3D window of +-144 lines,
+// which then lines up exactly with the 2D black bars (lines 80-367); MAME's way left a 13-line strip at
+// the top of every shot with the background but no 3D (Geese's legs cut off above the shins). The game's
+// full-screen 3D window is +-224 lines too, i.e. all 448 lines. (NOTES.md, "intro letterbox".)
 void draw_3d_layer() {
     const u16 palbase = ((m_tcram[0x4c / 4] >> 16) & 1) ? 0x800 : 0x000;
     const int ysize = g_visarea.max_y - g_visarea.min_y;
     if (!ysize || (fbcontrol(0) & 0x01)) return;
-    const int yinc = (512 << 16) / ysize;
     int xscroll = (m_fbscroll0() >> 21);
     if (xscroll & 0x400) xscroll -= 0x800;
     xscroll += 256;
     for (int y = g_visarea.min_y; y <= g_visarea.max_y; y++) {
-        const int realy = ((y - g_visarea.min_y) * yinc) >> 16;
+        const int realy = y * 512 / VIDEO_H;
         const u16* src = &g_color_buffer_3d[(realy & 0x1ff) * 512];
         u32* dst = &g_bitmap[y * VIDEO_W + g_visarea.min_x];
         for (int x = g_visarea.min_x; x <= g_visarea.max_x; x++, dst++) {

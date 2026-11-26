@@ -7,6 +7,7 @@
 // picture behind. Only the resolution changes, plus optional texture smoothing and anti-aliasing.
 #include "hd3d.h"
 #include "video_layers.h"
+#include "video.h"            // VIDEO_H
 #include "frontend/hd_hook.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -57,13 +58,14 @@ struct Consts {
     float out_w, out_h, xscroll, enable3d;
     uint32_t palbase, smooth_tex, smooth_2d;
     float wide;                // 1 = the arcade's 4:3 view; 4/3 = 16:9 (more of the scene at the sides)
-    float lay_m, lay_w, pad0, pad1;   // 2D layer textures: column of screen x = 0, texture width
+    float lay_m, lay_w;        // 2D layer textures: column of screen x = 0, texture width
+    float pic_y0, pic_ys;      // the rows shown (product.h) as a part of the 2D layers' VIDEO_H: top, height
 };
 
 const char* kShader3D = R"(
 Texture2DArray<uint> rom : register(t0);
 Texture2D<float4> pal : register(t1);
-cbuffer C : register(b0) { float out_w, out_h, xscroll, enable3d; uint palbase, smooth_tex, smooth_2d; float wide; float lay_m, lay_w, cpad0, cpad1; };
+cbuffer C : register(b0) { float out_w, out_h, xscroll, enable3d; uint palbase, smooth_tex, smooth_2d; float wide; float lay_m, lay_w, pic_y0, pic_ys; };
 struct VI { float4 p : POS; float4 a : ATTR; uint4 q : PARAMS; };
 struct VO { float4 pos : SV_Position; float3 a : ATTR; nointerpolation uint4 q : PARAMS; };
 VO vs(VI i) {
@@ -149,7 +151,7 @@ Texture2D<float4> hd : register(t2);
 SamplerState sp : register(s0);
 SamplerState sl : register(s1);
 SamplerState slc : register(s2);
-cbuffer C : register(b0) { float out_w, out_h, xscroll, enable3d; uint palbase, smooth_tex, smooth_2d; float wide; float lay_m, lay_w, cpad0, cpad1; };
+cbuffer C : register(b0) { float out_w, out_h, xscroll, enable3d; uint palbase, smooth_tex, smooth_2d; float wide; float lay_m, lay_w, pic_y0, pic_ys; };
 struct VO { float4 pos : SV_Position; float2 uv : UV; };
 VO vs(uint id : SV_VertexID) {
     VO o;
@@ -159,14 +161,15 @@ VO vs(uint id : SV_VertexID) {
     return o;
 }
 float4 ps(VO i) : SV_Target {
-    // i.uv: 0..1 over the output. uv: 0..1 over the arcade's 512x448 picture, which is the middle
-    // of the output in widescreen. The 2D layer textures hold lay_m extra columns on each side.
+    // i.uv: 0..1 over the output. uv: 0..1 over the shown part of the arcade's picture (product.h), which
+    // is the middle of the output in widescreen. The 2D layer textures hold lay_m extra columns on each
+    // side and all VIDEO_H rows (the shown ones start at pic_y0).
     float2 uv = float2((i.uv.x - 0.5) * wide + 0.5, i.uv.y);
-    float2 uvc = float2((clamp(uv.x * 512.0, 0.5 - lay_m, 511.5 + lay_m) + lay_m) / lay_w, uv.y);
+    float2 uvc = float2((clamp(uv.x * 512.0, 0.5 - lay_m, 511.5 + lay_m) + lay_m) / lay_w, pic_y0 + uv.y * pic_ys);
     float3 b = smooth_2d ? below.Sample(sl, uvc).rgb : below.Sample(sp, uvc).rgb;
     float3 col = b;
     if (enable3d > 0.5) {
-        // MAME: 3D buffer row = picture line * 512/448, column = x + xscroll (wrapping at 512)
+        // MAME: 3D buffer row = (picture line - top) * 512 / shown lines, column = x + xscroll (wrapping at 512)
         float4 c;
         if (wide > 1.001) c = hd.Sample(slc, float2(i.uv.x + xscroll / (512.0 * wide), i.uv.y));
         else c = hd.Sample(sl, float2(frac((uv.x * 512.0 + xscroll) / 512.0), uv.y));
@@ -256,8 +259,8 @@ bool init_once() {
         if (FAILED(g_dev->CreateShaderResourceView(g_tex_rom, nullptr, &g_srv_rom))) return false;
     }
     if (!make_tex(256, 256, DXGI_FORMAT_B8G8R8A8_UNORM, true, &g_tex_pal, &g_srv_pal)) return false;
-    if (!make_tex(HD_LAYER_MAX_W, 448, DXGI_FORMAT_B8G8R8A8_UNORM, true, &g_tex_below, &g_srv_below)) return false;
-    if (!make_tex(HD_LAYER_MAX_W, 448, DXGI_FORMAT_B8G8R8A8_UNORM, true, &g_tex_over, &g_srv_over)) return false;
+    if (!make_tex(HD_LAYER_MAX_W, VIDEO_H, DXGI_FORMAT_B8G8R8A8_UNORM, true, &g_tex_below, &g_srv_below)) return false;
+    if (!make_tex(HD_LAYER_MAX_W, VIDEO_H, DXGI_FORMAT_B8G8R8A8_UNORM, true, &g_tex_over, &g_srv_over)) return false;
 
     ID3DBlob* b = compile(kShader3D, "vs", "vs_5_0");
     if (!b || FAILED(g_dev->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &g_vs3d))) return false;
@@ -389,7 +392,7 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
         video_set_widen_2d(widescreen && force2d, modes);
     }
 
-    // 3D target: the 512x512 buffer covers the picture width and 512/448 of its height.
+    // 3D target: the 512x512 buffer covers the shown picture (MAME: row = (line - top) * 512 / height).
     // Quality Auto = the output resolution; presets = a fixed multiple of the arcade's 512 lines.
     // If the graphics card can't provide a target that big (Extreme in widescreen is over a gigabyte with
     // anti-aliasing), step down a preset at a time and remember the limit, instead of dropping to the
@@ -400,7 +403,7 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
     int rw, rh;
     for (;;) {
         rw = q ? (int)(512 * q * wide + 0.5f) : vw;
-        rh = q ? 512 * q : (int)(vh * 512.0f / 448.0f + 0.5f);
+        rh = q ? 512 * q : (int)(vh * 512.0f / PICTURE_H + 0.5f);
         if (rw < 64 || rh < 64) return false;
         if (ensure_targets(rw, rh, 4)) break;
         if (q <= 2) return false;             // Auto (the window's own size) or the smallest preset failed
@@ -410,12 +413,13 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
     }
 
     upload(g_tex_pal, L.pal_3d, 256 * 4, 256);
-    upload(g_tex_below, L.below, L.width * 4, 448);
-    upload(g_tex_over, L.over, L.width * 4, 448);
+    upload(g_tex_below, L.below, L.width * 4, VIDEO_H);
+    upload(g_tex_over, L.over, L.width * 4, VIDEO_H);
 
     // Enhanced mode smooths 3D textures; the 2D layers follow the screen filter (Smooth = bilinear).
     Consts c = {(float)vw, (float)vh, (float)L.xscroll, L.enable3d ? 1.0f : 0.0f, L.palbase, 1u, (uint32_t)(fe_setting_filter() == 1), wide,
-                (float)L.margin, (float)HD_LAYER_MAX_W, 0, 0};
+                (float)L.margin, (float)HD_LAYER_MAX_W,
+                (float)PICTURE_TOP / VIDEO_H, (float)PICTURE_H / VIDEO_H};
     D3D11_MAPPED_SUBRESOURCE m;
     if (SUCCEEDED(g_ctx->Map(g_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) { memcpy(m.pData, &c, sizeof(c)); g_ctx->Unmap(g_cb, 0); }
 

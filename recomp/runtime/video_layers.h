@@ -6,7 +6,7 @@ constexpr int HD_WIDE_MARGIN = 200;                       // extra 2D columns ea
 constexpr int HD_LAYER_MAX_W = 512 + 2 * HD_WIDE_MARGIN;
 
 struct HdLayers {
-    int width, margin;        // the layers are `width` x 448; the arcade's 512 columns start at `margin`
+    int width, margin;        // the layers are `width` x VIDEO_H; the arcade's 512 columns start at `margin`
                               // (512 and 0 normally; HD_LAYER_MAX_W and HD_WIDE_MARGIN for widescreen)
     bool arena;               // a perspective floor is on screen (fights and the style intros)
     const uint32_t* below;    // 0x00RRGGBB: everything the hardware draws before the 3D
@@ -28,7 +28,7 @@ void video_set_wide_layers(bool on, int hud_shift);
 void video_set_widen_2d(bool on, const int modes[8]);   // per kind of picture: 0 4:3, 1 stretched, 2 only the outer parts stretched
 
 // Fill in this frame's layers. false = the frame can't be split (screen off, etc.): show the
-// normal 512x448 picture instead.
+// normal 512 x VIDEO_H picture instead.
 bool video_hd_layers(HdLayers* out);
 
 // Install the high-resolution renderer into the front end's presenter (hd3d.cpp).

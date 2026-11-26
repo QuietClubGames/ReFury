@@ -3,7 +3,7 @@
 // The presenter (fe_d3d11.cpp) calls the HdDrawFn once per displayed frame, after clearing the back buffer,
 // when a function is set, settings.enhanced is on and Direct3D 11 is in use. The function draws the picture
 // into the given viewport (x, y, w, h in back-buffer pixels: the 4:3 / stretched / whole-number area) of
-// `target` and returns true; or returns false and the normal 512x448 software picture is drawn instead.
+// `target` and returns true; or returns false and the normal 512 x PICTURE_H software picture is drawn instead.
 // The screen filter's scanlines, the menu backdrop (darken + blur), the menu, toasts and the frame-rate
 // counter are drawn on top afterwards. The presenter re-binds its own state after the call, so the hook may
 // leave any pipeline state behind (but must not keep `target` bound as a shader resource).

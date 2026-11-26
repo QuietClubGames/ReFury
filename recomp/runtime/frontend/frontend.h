@@ -7,7 +7,7 @@
 struct FeOptions {
     bool headless = false;
     bool throttle = true;              // pace to the arcade's 59.43 Hz (or vsync); false = as fast as possible
-    int scale = 0;                     // --scale N: window N x 448 lines tall for this run (0 = settings.ini)
+    int scale = 0;                     // --scale N: window N x PICTURE_H lines tall for this run (0 = settings.ini)
     const char* menu_test = nullptr;   // --menu-test PAGE: open the menu on that page, save a screenshot, quit
     uint32_t menu_test_at = 600;       // ...at this frame
     const char* menu_shot = nullptr;   // ...to this .bmp (default menu_test_<page>.bmp)

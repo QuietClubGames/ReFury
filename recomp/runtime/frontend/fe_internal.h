@@ -10,6 +10,7 @@
 #include <d3d11.h>
 #include <stdint.h>
 #include <string>
+#include "../product.h"     // PICTURE_H
 
 typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT,
                                       ID3DBlob**, ID3DBlob**);
@@ -42,8 +43,8 @@ static inline void picture_rect(int cw, int ch, int* x, int* y, int* w, int* h) 
     if (g_aspect_mode == 1) { *x = 0; *y = 0; *w = cw; *h = ch; return; }      // stretch to fill
     if (cw * 3 >= ch * 4) { *h = ch; *w = ch * 4 / 3; }
     else { *w = cw; *h = cw * 3 / 4; }
-    if (g_aspect_mode == 2 && *h >= 448) {           // 4:3 at a whole-number multiple of the 448 lines
-        *h = (*h / 448) * 448;
+    if (g_aspect_mode == 2 && *h >= PICTURE_H) {     // 4:3 at a whole-number multiple of the picture's lines
+        *h = (*h / PICTURE_H) * PICTURE_H;
         *w = *h * 4 / 3;
     }
     *x = (cw - *w) / 2;

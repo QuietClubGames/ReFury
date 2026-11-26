@@ -15,11 +15,9 @@ static std::string g_path;
 static bool g_on;
 static uint8_t g_saved[NVRAM_SIZE];
 static ULONGLONG g_last_check;
-// A new install (no save memory file yet): once the game has written its own defaults, the blood setting is
-// raised to the arcade's level 3 (red), the Japanese default, whatever the region. The other regions start at
-// level 1 (white). Only done once; after that the setting is the player's (menu: Rules > Violence).
-static bool g_fresh;
-static int g_fresh_ready;      // seconds the game's settings block has been there
+// (A new install starts from the region's default save memory, loaded by hw_init; nothing is changed here.
+// SamSho 64's "violence level 3 on first boot" doesn't apply: this game's VIOLENCE is on or off, and on by
+// default in every region.)
 
 static void snapshot(uint8_t* out) {
     const uint32_t* w = hw_phys_words(NVRAM_PHYS);
@@ -59,8 +57,7 @@ void fe_nvram_init(const char* path) {
             fe_log("[nvram] %s is %zu bytes, not %u; starting with blank save memory", path, n, NVRAM_SIZE);
         }
     } else {
-        fe_log("[nvram] no %s yet; the game will set up its save memory", path);
-        g_fresh = true;
+        fe_log("[nvram] no %s yet; starting from the region's default save memory", path);
     }
     snapshot(g_saved);
     g_last_check = GetTickCount64();
@@ -81,13 +78,6 @@ void fe_nvram_tick(void) {
     ULONGLONG t = GetTickCount64();
     if (t - g_last_check < 1000) return;
     g_last_check = t;
-    if (g_fresh && hw_game_options_ready() && ++g_fresh_ready >= 3) {   // (a few seconds after the game set them up)
-        hw_game_option_set(GOPT_VIOLENCE, 2);
-        if (hw_game_option_get(GOPT_VIOLENCE) == 2) {
-            g_fresh = false;
-            fe_log("[nvram] new save memory: violence set to level 3 (red blood)");
-        }
-    }
     fe_nvram_save();
 }
 

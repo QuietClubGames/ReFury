@@ -6,10 +6,10 @@
 // connection faster than the delay the other side has them in time and nothing is ever guessed.
 //
 // States. At a boundary the machine can be saved (savestate.h) when the game is waiting in its main loop:
-// not inside an interrupt, stack pointer at the main loop's level (WAIT_SP). That is nearly every frame.
-// A state saved at boundary k holds the machine before frame k's controls are applied. It can be put back
-// at a later boundary that ended at the same place in the code (same `site`), because then the host's own
-// stack is the same as when it was saved.
+// not inside an interrupt, stack pointer at one of the main loop's levels (WAIT_SPS). That is nearly every
+// frame. A state saved at boundary k holds the machine before frame k's controls are applied. It can be put
+// back at a later boundary that ended at the same place in the code (same `site`) with the game's stack
+// pointer at the same level, because then the host's own stack is the same as when it was saved.
 //
 // Guessing. Frame F may be played with a guess for the other player only while a state from a frame no
 // later than the first unconfirmed one is being kept (so a wrong guess can be undone) and no more than
@@ -30,6 +30,7 @@
 #include "savestate.h"
 #include "pagestate.h"
 #include "hw.h"
+#include "product.h"
 #include "hw_mem.h"
 #include "video.h"
 #include "frontend/frontend.h"
@@ -48,13 +49,18 @@ namespace {
 constexpr uint32_t MAGIC = 0x314B4252;      // "RBK1"
 constexpr uint32_t PROTO = 1;
 // Both players need the same emulation. Change this whenever the machine's behaviour changes.
-constexpr char BUILD[24] = "ReFury netplay 1";     // both sides must match; bump when a change alters the game's timeline
-constexpr uint32_t WAIT_SP = 0x80003F18;    // the game's stack pointer where it waits for the next frame in a fight (FATFURWA_SAVETEST prints it)
+constexpr char BUILD[24] = "ReFury netplay 2";     // both sides must match; bump when a change alters the game's timeline
+// The stack pointers at which the game waits for the next frame in its main loop (func_800746A8), one per kind
+// of screen: 0x80007F88 in fights, the others on the title, "How to play", select and attract screens
+// (FATFURWA_LOGVBL shows them). States can only be saved there; a fight-only list left the screens before
+// the first fight with nothing to roll back to, and a late packet there meant replaying ~2900 frames.
+constexpr uint32_t WAIT_SPS[] = {0x80007F88, 0x80007F80, 0x80007F70, 0x80007F68, 0x80007F60, 0x80007F40, 0x80007EE0};
+bool is_wait_sp(uint32_t sp) { for (uint32_t w : WAIT_SPS) if (sp == w) return true; return false; }
 constexpr int MAX_PRED = 8;                 // frames played on a guess, at most
 constexpr int RING = 12;                    // saved states kept
 constexpr uint32_t HIST = 1024;             // frames of controls remembered (a power of two)
 constexpr uint32_t CHECK_EVERY = 60;        // frames between the two games comparing their memory
-constexpr double FRAME_MS = 1000.0 / 59.43; // the arcade's frame
+constexpr double FRAME_MS = 1000.0 / FRAME_HZ; // the arcade's frame (product.h)
 constexpr double TIMEOUT_MS = 10000;
 constexpr uint32_t NVRAM_PHYS = 0x1F800000, NVRAM_SIZE = 0x4000;
 constexpr int NV_CHUNK = 1024, NV_CHUNKS = NVRAM_SIZE / NV_CHUNK;
@@ -133,7 +139,7 @@ template <class T> T make(uint8_t type) { T t; memset(&t, 0, sizeof t); t.h.magi
 // ---------------------------------------------------------------- the session
 // A saved state: the large memory areas (pagestate.h: only the pages that changed are copied) and
 // everything else (savestate.h).
-struct Slot { uint32_t frame = 0; bool valid = false; const void* site = nullptr; PageCopy pages; std::vector<uint8_t> buf; };
+struct Slot { uint32_t frame = 0; bool valid = false; const void* site = nullptr; uint32_t sp = 0; PageCopy pages; std::vector<uint8_t> buf; };
 
 struct Net {
     bool active = false, host = false, replaying = false, peer_left = false;
@@ -311,10 +317,10 @@ void set_inputs(uint32_t f) {
 }
 
 // The state a wrong guess at or after frame `limit` would be undone from: the newest one not later than it.
-Slot* newest_at_or_before(uint32_t limit, const void* site) {
+Slot* newest_at_or_before(uint32_t limit, const void* site, uint32_t sp = 0) {
     Slot* best = nullptr;
     for (Slot& s : n.ring)
-        if (s.valid && s.frame <= limit && (!site || s.site == site) && (!best || s.frame > best->frame)) best = &s;
+        if (s.valid && s.frame <= limit && (!site || (s.site == site && s.sp == sp)) && (!best || s.frame > best->frame)) best = &s;
     return best;
 }
 
@@ -334,7 +340,7 @@ void save_slot(uint32_t frame, const void* site, void* ctx) {
     StateIO io{victim->buf, true};
     savestate_machine(io, ctx);
     victim->buf.resize(io.pos);
-    victim->frame = frame; victim->site = site; victim->valid = true;
+    victim->frame = frame; victim->site = site; victim->sp = (uint32_t)((recomp_context*)ctx)->r29; victim->valid = true;
     n.saves++; n.save_ms += now_ms() - t;
     // Fingerprint of main RAM (the first thing in a state) every CHECK_EVERY frames, once the frame is
     // settled: see run_checks().
@@ -631,7 +637,8 @@ bool netplay_start(const NetplayOptions& opt, const char** error) {
 void netplay_frame(void* ctx, const void* site, bool in_irq) {
     if (!n.active) return;
     const uint32_t frame = hw_frame_number();
-    const bool saveable = !in_irq && (uint32_t)((recomp_context*)ctx)->r29 == WAIT_SP;
+    const uint32_t sp = (uint32_t)((recomp_context*)ctx)->r29;
+    const bool saveable = !in_irq && is_wait_sp(sp);
 
     if (n.replaying) {
         if (frame < n.replay_until) {
@@ -670,7 +677,7 @@ void netplay_frame(void* ctx, const void* site, bool in_irq) {
         // A wrong guess: put the machine back and play the frames again. Only where this boundary and the
         // saved one ended at the same place in the game's code; otherwise carry on and try at the next.
         if (n.wrong_from && n.wrong_from < frame) {
-            Slot* s = saveable ? newest_at_or_before(n.wrong_from, site) : nullptr;
+            Slot* s = saveable ? newest_at_or_before(n.wrong_from, site, sp) : nullptr;
             if (s) { rollback(s, ctx, frame); break; }
             if (!told) { told = true; n.postponed++; }
         }

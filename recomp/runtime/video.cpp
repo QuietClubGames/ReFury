@@ -745,6 +745,13 @@ void update_visarea() {
     if (max_x == 0 || max_y == 0) { m_screen_dis = true; return; }
     m_screen_dis = false;
     g_visarea = {min_x, std::min<int>(min_x + max_x - 1, VIDEO_W - 1), min_y, std::min<int>(min_y + max_y - 1, VIDEO_H - 1)};
+    // The window shows the rows product.h names; say so if the game ever asks for others.
+    static bool told = false;
+    if (!told && (g_visarea.min_y != PICTURE_TOP || g_visarea.max_y != PICTURE_TOP + PICTURE_H - 1 || min_x != 0 || max_x != VIDEO_W)) {
+        told = true;
+        fprintf(stderr, "[video] frame %u: the game shows x %d-%d, y %d-%d; the window shows rows %d-%d\n", hw_frame_number(),
+                g_visarea.min_x, g_visarea.max_x, g_visarea.min_y, g_visarea.max_y, PICTURE_TOP, PICTURE_TOP + PICTURE_H - 1);
+    }
 }
 
 // ---- drawing lines in parallel -----------------------------------------------------------------
@@ -919,7 +926,7 @@ void log_wide_overlays(u32 fill) {
 // Art extraction: FATFURWA_EXTRACT=<folder>. For the owner's own use (making widescreen versions of the
 // game's screen-filling 2D graphics from their own ROMs); nothing it writes is ever part of the project.
 // In an arena scene, each tilemap layer that is switched on is drawn once more by itself into an empty
-// 512x448 picture, and kept if it is a big graphic: it covers an eighth of the screen or more, or it
+// 512 x VIDEO_H picture, and kept if it is a big graphic: it covers an eighth of the screen or more, or it
 // reaches both side edges on 48 lines or more. Each different picture is saved once, as a 32-bit .bmp
 // whose top byte says how the pixel is combined with what is behind it (FF solid, C0 half see-through,
 // 80 added on, 00 nothing). Frames that follow one another get the same sequence number, so an
@@ -1109,7 +1116,7 @@ bool stops_at_edges(const u32* buf) { return stops_at_edges(buf, false); }
 // (an all-fighter check, 2026-11-26: every one-sided cut was one of these or a real full-screen picture).
 bool stage_scenery_regs(u16 r) { return r == 0x0FFA || r == 0x0FFF || r == 0x0F55 || r == 0x0F4D; }
 
-// Put the player's picture (448 lines, `w` wide, centred) into a wide buffer.
+// Put the player's picture (VIDEO_H lines, `w` wide, centred) into a wide buffer.
 void place_art(u32* buf, const u32* art, int w) {
     memset(buf, 0, sizeof(u32) * WIDE_W * VIDEO_H);
     const int x0 = WIDE_M + 256 - w / 2;
@@ -1370,13 +1377,14 @@ void screen_update(bool split) {
 void save_bmp(const std::string& path) {
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) { fprintf(stderr, "[video] can't write %s\n", path.c_str()); return; }
-    const u32 img = VIDEO_W * VIDEO_H * 4;
+    // The rows that are shown (product.h), as the window shows them.
+    const u32 img = VIDEO_W * PICTURE_H * 4;
     u8 h[54] = {'B', 'M'};
     auto put32 = [&](int at, u32 v) { memcpy(h + at, &v, 4); };
-    put32(2, 54 + img); put32(10, 54); put32(14, 40); put32(18, VIDEO_W); put32(22, (u32)-VIDEO_H);
+    put32(2, 54 + img); put32(10, 54); put32(14, 40); put32(18, VIDEO_W); put32(22, (u32)-PICTURE_H);
     h[26] = 1; h[28] = 32; put32(34, img);
     fwrite(h, 1, 54, f);
-    fwrite(g_bitmap, 1, img, f);
+    fwrite(g_bitmap + PICTURE_TOP * VIDEO_W, 1, img, f);
     fclose(f);
 }
 
@@ -1533,7 +1541,7 @@ bool video_hd_layers(HdLayers* out) {
 extern "C" void video_frame(void) {
     // The high-resolution renderer needs the picture split around the 3D layer, plus this
     // frame's 3D triangles (taken before the vblank clear below). Rendering only: game state
-    // and the 512x448 picture are unchanged either way.
+    // and the 512 x VIDEO_H picture are unchanged either way.
     const bool hd = !g_video_cfg.headless && fe_setting_enhanced();
     log_video_state();
     dump_sprites();
@@ -1578,5 +1586,5 @@ extern "C" void video_frame(void) {
     }
 
     // Show it (paced to ~59.43 Hz). While the pause menu is open this doesn't return, so the game stops.
-    if (!g_video_cfg.headless) fe_present_frame(g_bitmap, VIDEO_W, VIDEO_H);
+    if (!g_video_cfg.headless) fe_present_frame(g_bitmap + PICTURE_TOP * VIDEO_W, VIDEO_W, PICTURE_H);   // the rows shown (product.h)
 }

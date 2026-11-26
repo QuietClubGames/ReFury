@@ -103,8 +103,15 @@ bool build(int picture, MenuArt& a) {
 
 } // namespace
 
+// Fatal Fury: Wild Ambition: not found yet. Its select screen's big illustration isn't made of sprites (the
+// sprite list on that screen holds only the boxes and name plates), so it is probably a tilemap layer, and
+// the recipe below (SamSho 64's table and palettes) doesn't apply. Until it is found the menu shows no
+// picture (a menu_art.png next to the exe is still used). NOTES.md, "Menu art".
+constexpr bool kRecipeKnown = false;
+
 void menu_art_build(void) {
     g_art.clear();
+    if (!kRecipeKnown) { fprintf(stderr, "[menu art] none yet for this game\n"); return; }
     const char* dump = getenv("FATFURWA_DUMP_ART");        // diagnostics: save all 22 as .bmp, in full colour
     for (int i = 0; i < kPictures; i++) {
         MenuArt a;

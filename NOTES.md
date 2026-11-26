@@ -76,22 +76,22 @@ the other HNG64 games:
 1. ~~Function discovery~~, ~~`fatfurwa.toml`~~, ~~`kernel.cpp`~~ and ~~boot~~: done the same day (next
    section). Still to do from this step: compare frames with MAME, and boot with each BIOS region.
 2. ~~Title screen, coin and start, then a fight~~: done (the section after next).
-3. **Window build**: run it in a window with sound and look and listen.
+3. **Window build**: runs (section "save memory, picture, frame rate"). **Needs a person to play it and
+   listen.**
 4. (kept for the numbering below)
-5. **432 lines and 61.65 Hz**: `VIDEO_H` in `video.h`, and the 448s and 59.43s in `hd3d.cpp`,
-   `video.cpp`, `video3d.cpp`, `wide_art.cpp`, `frontend/fe_d3d11.cpp`, `frontend/fe_window.cpp`
-   (incl. the 0.016826519 frame period), `frontend/menu.cpp` (the "Arcade speed 59.43 Hz" label),
-   `io_board.cpp` and `sound.cpp` (cycles per frame), `netplay.cpp` (`FRAME_MS`). Measure the real
-   rate from the game's own timing if we can; MAME's figure is a guess.
+5. ~~432 lines and the frame rate~~: done (same section). Frame rate kept at 59.43 Hz, not MAME's
+   61.65; one setting in `product.h` if a real board says otherwise.
 6. ~~Raster interrupt and the floor split~~: done (section "the floor"). Still to check against MAME:
    the exact row of the split, and the enhanced (Direct3D) picture in a window.
-7. **Default save memory** from `default_nvram_<region>` on first boot (`frontend/fe_nvram.cpp`).
+7. ~~Default save memory~~: done (same section). Open: switching region in the menu with an existing
+   `nvram.bin` keeps the old region's bytes (MAME does the same; check whether the game minds).
 8. **Game-specific runtime bits still SamSho 64's** (all marked or listed here):
-   - `hw.cpp`: the game-option table (nvram offsets for the Rules/Game pages), debug-dip offsets,
-     the vblank-status quirk (tcram 0x48) and the first-boot violence default.
-   - `netplay.cpp`: `WAIT_SP` (the game's stack pointer while waiting for the next frame in a fight).
-   - `menu_art.cpp`: SamSho's select-screen illustrations (ROM 0x3C47E8, palettes 0xF84C00). Find
-     fatfurwa's portraits for the pause-menu picture.
+   - ~~`hw.cpp` game-option table~~, ~~first-boot violence default~~, ~~`netplay.cpp` `WAIT_SP`~~,
+     ~~controls~~: done (section "arcade options, controls..."). Still in `hw.cpp`: SamSho's debug-dip
+     offsets and the vblank-status quirk (tcram 0x48; check it does no harm here).
+   - `menu_art.cpp`: switched off. Find fatfurwa's select-screen illustrations (a tilemap layer, not
+     sprites) for the pause-menu picture.
+   - The menu's Widescreen page still lists SamSho's full-screen pictures (sword clash, etc.).
    - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
      (`video3d_arena`). Fatal Fury's floor is a tilemap, so widescreen will probably work like ReBuriki's
      (widen the tilemaps, move the HUD sprites) rather than ReSho 64's.
@@ -205,6 +205,106 @@ countdown, game over and back to the boot screens. No errors.
 The CPU's choice of opponent changed from the earlier run (Joe on the sunset stage before, Andy on the
 snow stage now): the game's random numbers come from the cycle counter, so any change in timing changes
 them. Not a problem; worth knowing when comparing runs.
+
+## 2026-11-26: save memory, picture, frame rate, first window run
+
+**Save memory at power-on.** `hw_init` now fills the nvram from `default_nvram_<region>` (Japan for
+brom1, USA for bios_us, others for bios_export, Korea for bios_korea), as MAME does; a saved `nvram.bin`
+replaces it afterwards (`fe_nvram_init`). Headless runs get it too. **The files are MAME's memory on a
+little-endian PC: each 32-bit word is little-endian.** The earlier test runs fed `default_nvram_usa` in
+with `--nvram`, which reads big-endian: the game found a bad signature and set its save memory up again
+with its settings zeroed (it writes the same "FATAL_FURY_WILD_ANBITION v_0.01A" signature itself, so it
+does set up the signature, just not the operator settings). Those runs had the wrong settings; with the
+right ones the title also shows "PRESS 1P START BUTTON". (`nvram.bin` itself stays big-endian, as before.)
+
+**Picture.** The game draws into the board's 512x448 picture as MAME does, but only rows 16-447 are
+shown (tcram 0x04 = `0000 0010`: the shown area starts 16 lines down; 0x08 = `0200 01B0`: 512x432).
+`product.h` has `PICTURE_TOP` 16 and `PICTURE_H` 432. `VIDEO_H` stays 448 (the internal picture); the
+window (`fe_present_frame`), the frame dumps (`save_bmp`) and the enhanced renderer use the shown rows:
+`hd3d.cpp` samples the 2D layers at rows `pic_y0 + uv * pic_ys` and spreads the 3D buffer over the shown
+rows (MAME: 3D row = (line - top) * 512 / height). The window size, the whole-number scaling, the
+scanline filter and the CRT shader use `PICTURE_H`. `update_visarea` prints a line if the game ever asks
+for other rows (it didn't in 6100 frames). A first try made the internal picture 432 high, which kept 16
+empty rows at the top and cut the credits line off the bottom.
+
+The 3D window the game sets is ±256 x ±224 (448 units) for full-screen scenes, plus a centred ±256 x
+±144 one every other packet. The `448` in `video3d.cpp` is that unit, not the picture height, and stays.
+
+**Frame rate.** Kept at 59.43 Hz, not MAME's 61.651673 ("not verified", `hng64_v.cpp`, on the idea that a
+shorter picture is a faster frame). The timing register tcram 0x00 = `0007 00E4` is the same as Beast
+Busters 2nd Nightmare's (448 lines, 59.43 Hz); only the shown part differs, so the frame should take as
+long. The game's fight clock counts 60 frames a second (720 frames = 12.00 s on screen). All the copies
+of the rate are now one setting, `FRAME_HZ` / `FRAME_HZ_TEXT` in `product.h` (I/O MCU and V53 cycles per
+frame, netplay's frame time, the window's pacing, the menu's "Arcade speed" label).
+
+**First window run** (`--no-throttle --frames 6200 --wav win.wav --shot-every 600`, USA region by default):
+Direct3D 11 on the RTX 5070 Ti, the enhanced renderer starts, the floor shows in the enhanced picture too,
+the 3D is sharp at the window's resolution. The sound board ran the whole time: 104 s of audio, levels
+steady (rms ~300-1600, peaks up to ~19000, nothing clipped), 3744 key-ons. Nobody has listened to it yet.
+
+## 2026-11-26: arcade options, controls, online wait point, menu art
+
+**The Test menu** (F2; `tools/testmenu.py`): MAIN MENU = memory, monitor, I/O, sound tests, coin data,
+GAME OPTIONS, SYSTEM OPTIONS, exit. On an option page **A cycles the value** (the stick only moves the
+cursor), and **the game saves only when you leave through every EXIT** (the page's, then the main menu's).
+`testmenu.py` needs those steps in its script, e.g. Difficulty:
+`testmenu.py o_difficulty 5 a d d d d d d d d d d d a 60 d d d d d d d a 300`. Its base file has to be made
+from `default_nvram_japan` (word-swapped to big-endian), since a run that changes nothing writes no file.
+
+**Arcade options** (one byte each, value = the game's own number):
+
+| nvram | Test menu | values |
+|---|---|---|
+| 0x2020 | DIFFICULTY | 0 easy, 1 normal, 2 hard, 3 hardest |
+| 0x2021 | TIME COUNT SPEED | 0 slow, 1 normal, 2 fast |
+| 0x2022 | DAMAGE LEVEL (CPU) | 0 mini, 1 normal, 2 max |
+| 0x2023 | DAMAGE LEVEL (VS) | same |
+| 0x2024 | MATCH COUNT (CPU) | 0 = 1 match ... 4 = 5 matches |
+| 0x2025 | MATCH COUNT (VS) | same |
+| 0x2026 | EVENT MODE | 0 off, 1 on |
+| 0x2027 | VIOLENCE | 0 off, 1 on |
+| 0x2028 | LANGUAGE | 0 Japanese, 1 English (USA default: English) |
+| 0x2029 | DEMO SOUND | 0 off, 1 on |
+| 0x202A | FREEPLAY (SYSTEM OPTIONS > COIN/CREDIT SETTINGS) | 0 off, 1 on |
+
+**The settings block has a checksum and a RAM copy.** 0x2000-0x2A57: the signature, the settings, and at
+0x2A54 the XOR of the 0x295 32-bit words before it (checked against the saved files). The game works from a
+copy in RAM at 0x800E1360: `func_8006565C` loads it at boot and checks the XOR (a mismatch calls
+`func_8006457C`, which presumably starts the settings again); `func_800656E4` recomputes it and writes the
+block back. So `hw_game_option_set` writes the byte into the RAM copy and the nvram, and recomputes the
+checksum in both. Ready = both copies start with "FATAL_FURY_WILD_". (SamSho 64 had no copy and no checksum.)
+
+**Menu pages.** Game: Free play, Region (warning screen, copyright line, starting settings; after a
+restart), Language (Japanese / English: the game's own LANGUAGE byte). Rules: Difficulty, Timer speed,
+Damage (1 player, versus), Rounds to win (1 player, versus), Event mode, Violence, Sound in the title
+demo. SamSho's Continue, Credit counter and One coin for versus are gone (this game's Test menu has
+none of them), and so is SamSho's "violence level 3 on first boot" (`fe_nvram.cpp`). Not yet tried from
+the menu in a window, nor whether Language changes the text straight away or only after a restart.
+
+**Controls.** The "How to play" demo: A punch, B kick, C strong attack, D + stick moves into the background
+or the foreground. The Controls page and `controls.ini` say so. Standard layout: punch X, kick A, strong
+attack Y, D on B and RB. The Neo Geo pad layout is unchanged.
+
+**Online wait points.** `FATFURWA_LOGVBL=1`: every frame ends in the main loop's wait, `func_800746A8`, but
+at a different stack depth per kind of screen: sp **0x80007F88** in fights (1800 of 1800 fight frames), and
+0x80007F80, F70, F68, F60, F40 and EE0 on the attract, title, "How to play" and select screens. (SamSho's
+0x80003F18 never matched, so no state could ever have been saved.) `tools/netplay_test.py` now coins up at
+3100, starts at 3500 (player 2 at 3600-3660), and no longer sets SamSho's widescreen-culling variable.
+
+With only the fight depth allowed, the test **failed** under a bad connection ("40,10,2": out of step at
+frames 3360 / 3660, rollbacks up to 2897 frames deep): before the first fight there was nothing to roll back
+to, and replays of thousands of frames across the coin-up drifted (the sound board stays out of rollback).
+Over a perfect connection it was already in step (65 of 65 memory checks the same, host = ordinary run).
+Now `netplay.cpp` allows a state at any of the depths in `WAIT_SPS`, keeps the depth with the state, and
+puts one back only at the same `site` **and** the same depth (so the PC's own stack is the same). Build
+string "ReFury netplay 2". Result, same bad connection: **PASS**, host fingerprint = the ordinary run's
+(B4A3A5ACA8994449), 60 of 60 memory checks the same, deepest rollback 7 frames. Not yet tried between two
+real PCs.
+
+**Menu art: not found yet.** On the select screen the sprite list (`FATFURWA_SPRITES=4000`) has only the
+small boxes and name plates; the big illustration must be a tilemap layer. `menu_art.cpp` now builds
+nothing (`kRecipeKnown = false`) instead of reading SamSho's table, and says so once in the log. The menu
+still takes a `menu_art.png` next to the exe.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

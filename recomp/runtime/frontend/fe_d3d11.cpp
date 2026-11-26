@@ -1,4 +1,4 @@
-// Direct3D 11 presenter: uploads the 512x448 picture to a texture and draws it with a flip-model swap
+// Direct3D 11 presenter: uploads the 512 x PICTURE_H picture to a texture and draws it with a flip-model swap
 // chain into the 4:3 (or stretched / whole-number) area of the window, with the screen filter, the
 // darkened + blurred backdrop behind the menu, and the overlay UI on top.
 // A high-resolution renderer can draw the picture area instead (hd_hook.h).
@@ -21,7 +21,7 @@ static ID3D11DeviceContext* ctx;
 static IDXGISwapChain1* swap;
 static ID3D11RenderTargetView* rtv;
 static ID3D11Texture2D* back_tex;            // the swap chain's buffer 0 (for the post pass after the HD hook)
-static ID3D11Texture2D* tex;                 // the 512x448 software picture
+static ID3D11Texture2D* tex;                 // the 512 x PICTURE_H software picture
 static ID3D11ShaderResourceView* srv;
 static ID3D11Texture2D* scratch;             // copy of the picture area drawn by the HD hook
 static ID3D11ShaderResourceView* scratch_srv;
@@ -45,7 +45,7 @@ static HdDrawFn g_hd_draw;
 template <class T> static void rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
 // Final picture: optional backdrop (darken + blur + desaturate behind the menu) and scanline filter.
-// texel is one arcade pixel in uv units (1/512, 1/448), whatever the source texture's size.
+// texel is one arcade pixel in uv units (1/512, 1/PICTURE_H), whatever the source texture's size.
 //
 // CRT (crt > 0; our own, in the manner of Timothy Lottes' public-domain CRT shader): the arcade monitor's 224
 // visible lines as beams with a soft gaussian edge, so bright lines swell and the gaps between them darken;
@@ -377,11 +377,11 @@ static void draw_picture(ID3D11ShaderResourceView* picture, bool linear, int px,
     D3D11_MAPPED_SUBRESOURCE m;
     if (blit_cb && SUCCEEDED(ctx->Map(blit_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
         float* f = (float*)m.pData;
-        // scanlines: one dark gap per pair of the 448 lines (the 224-line look of an arcade monitor)
-        f[0] = g_blit_dim; f[1] = g_blit_blur; f[2] = g_blit_scan; f[3] = 224.0f;
+        // scanlines: one dark gap per pair of the picture's lines (the half-height look of an arcade monitor)
+        f[0] = g_blit_dim; f[1] = g_blit_blur; f[2] = g_blit_scan; f[3] = PICTURE_H / 2.0f;
         // (one arcade pixel; a widescreen picture is wider than the arcade's 4:3, so its pixels are a smaller part of it)
         const float shape = ph > 0 ? (4.0f / 3.0f) / ((float)pw / (float)ph) : 1.0f;
-        f[4] = g_texel_scale * shape / 512.0f; f[5] = g_texel_scale / 448.0f;
+        f[4] = g_texel_scale * shape / 512.0f; f[5] = g_texel_scale / (float)PICTURE_H;
         f[6] = (float)g_blit_crt; f[7] = ph > 0 ? (float)pw / (float)ph : 4.0f / 3.0f;
         ctx->Unmap(blit_cb, 0);
     }

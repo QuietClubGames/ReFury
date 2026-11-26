@@ -130,8 +130,8 @@ static void act_leave(void) { H->online_leave(); }
 // The arcade's own operator settings (hw.cpp: hw_game_option_*), shown as rows on the Game and Rules pages.
 // They live in the arcade's save memory, not settings.ini, so the Test menu and these rows always agree.
 // (declared here as in ../hw.h, which this platform-independent file doesn't include)
-enum { GOPT_FREE_PLAY, GOPT_DIFFICULTY, GOPT_CONTINUE, GOPT_MATCH_CPU, GOPT_MATCH_VS, GOPT_VIOLENCE,
-       GOPT_DEMO_SOUND, GOPT_CREDIT_SHOWN, GOPT_COIN_VS };
+enum { GOPT_FREE_PLAY, GOPT_DIFFICULTY, GOPT_TIME_SPEED, GOPT_DAMAGE_CPU, GOPT_DAMAGE_VS,
+       GOPT_MATCH_CPU, GOPT_MATCH_VS, GOPT_EVENT, GOPT_VIOLENCE, GOPT_LANGUAGE, GOPT_DEMO_SOUND };
 extern "C" {
 bool hw_game_options_ready(void);
 int  hw_game_option_get(int option);
@@ -144,13 +144,15 @@ static int rules_ready(void) { return hw_game_options_ready() && offline(); }
     static void set_##name(int v) { hw_game_option_set(id, v + first); }
 GAME_OPTION(free_play, GOPT_FREE_PLAY, 0)
 GAME_OPTION(difficulty, GOPT_DIFFICULTY, 0)
-GAME_OPTION(continue_, GOPT_CONTINUE, 0)
+GAME_OPTION(time_speed, GOPT_TIME_SPEED, 0)
+GAME_OPTION(damage_cpu, GOPT_DAMAGE_CPU, 0)
+GAME_OPTION(damage_vs, GOPT_DAMAGE_VS, 0)
 GAME_OPTION(match_cpu, GOPT_MATCH_CPU, 0)
 GAME_OPTION(match_vs, GOPT_MATCH_VS, 0)
+GAME_OPTION(event, GOPT_EVENT, 0)
 GAME_OPTION(violence, GOPT_VIOLENCE, 0)
+GAME_OPTION(language, GOPT_LANGUAGE, 0)
 GAME_OPTION(demo_sound, GOPT_DEMO_SOUND, 0)
-GAME_OPTION(credit_shown, GOPT_CREDIT_SHOWN, 0)
-GAME_OPTION(coin_vs, GOPT_COIN_VS, 0)
 static int get_region(void) { return g_settings.region; }
 static void set_region(int v) {
     g_settings.region = v;
@@ -180,7 +182,7 @@ static const char* const k_graphics[] = {"Enhanced", "Original arcade"};
 static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Performance  2\xC3\x97", "Balanced  3\xC3\x97",
                                         "High  4\xC3\x97", "Ultra  6\xC3\x97", "Extreme  8\xC3\x97"};
 static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
-static const char* const k_pacing[] = {"Arcade speed  59.43 Hz", "Display vsync"};
+static const char* const k_pacing[] = {"Arcade speed  " FRAME_HZ_TEXT " Hz", "Display vsync"};
 static const char* const k_player[] = {"Player 1", "Player 2"};
 static const char* const k_role[] = {"The arcade stick", "Off"};
 static const char* const k_scheme[] = {"Standard", "Neo Geo pad", "Custom"};
@@ -188,7 +190,9 @@ static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, star
 static const char* const k_offon[] = {"Off", "On"};
 static const char* const k_difficulty[] = {"Easy", "Normal", "Hard", "Hardest"};
 static const char* const k_matches[] = {"1 round", "2 rounds", "3 rounds", "4 rounds", "5 rounds"};
-static const char* const k_violence[] = {"Level 1", "Level 2", "Level 3"};
+static const char* const k_speed[] = {"Slow", "Normal", "Fast"};
+static const char* const k_damage[] = {"Low", "Normal", "High"};
+static const char* const k_language[] = {"Japanese", "English"};
 static const char* const k_region[] = {"Japan  (Japanese)", "USA  (English)", "World  (English)", "Korea"};
 static const char* const k_delay[] = {"None", "1 frame", "2 frames", "3 frames", "4 frames", "5 frames", "6 frames"};
 
@@ -266,10 +270,10 @@ static const Item k_controls[] = {
     BINDV("Down", "The arcade stick, down: crouch.", 1, view_play),
     BINDV("Left", "The arcade stick, left.", 2, view_play),
     BINDV("Right", "The arcade stick, right.", 3, view_play),
-    BINDV("A  weak slash", "The cabinet's A button. It also confirms on the game's screens.", 4, view_play),
-    BINDV("B  strong slash", "The cabinet's B button.", 5, view_play),
-    BINDV("C  kick", "The cabinet's C button.", 6, view_play),
-    BINDV("D  move around", "The cabinet's D button: held with the stick, it moves your fighter around the arena.", 7, view_play),
+    BINDV("A  punch", "The cabinet's A button. It also confirms on the game's screens.", 4, view_play),
+    BINDV("B  kick", "The cabinet's B button.", 5, view_play),
+    BINDV("C  strong attack", "The cabinet's C button.", 6, view_play),
+    BINDV("D  change plane", "The cabinet's D button: with the stick, it moves your fighter into the background or the foreground.", 7, view_play),
     // the cabinet's buttons, the sticks
     BINDV("Start", "The cabinet's Start button.", 8, view_rest),
     BINDV("Insert coin", "Puts a coin in.", 9, view_rest),
@@ -280,21 +284,23 @@ static const Item k_controls[] = {
 };
 static const Item k_game[] = {
     CHOICE("Free play", "On: Start alone begins a game, no coin needed. Off: insert a coin first, as in the arcade.", get_free_play, set_free_play, k_offon, rules_ready),
-    CHOICE("Language / region", "The board's BIOS sets the game's language. The game reads it at power on, so it applies after a restart.", get_region, set_region, k_region, offline),
+    CHOICE("Region", "The board's BIOS region: the warning screen, the copyright line and the operator's starting settings. The board reads it at power on, so it applies after a restart.", get_region, set_region, k_region, offline),
     ACTION("Restart now to apply", "Starts the arcade board again with the new region.", act_restart, region_pending),
+    CHOICE("Language", "The game's text: Japanese or English (the arcade's LANGUAGE setting, kept in its save memory).", get_language, set_language, k_language, rules_ready),
     INFO("Arcade save memory", "Operator settings and high scores are kept between runs.", info_save),
 };
 // The arcade operator's game options (Test menu > GAME OPTIONS). Saved in the arcade's save memory.
 #define RULES_WHEN " Applies from the next game."
 static const Item k_rules[] = {
     CHOICE("Difficulty", "How well the computer fights." RULES_WHEN, get_difficulty, set_difficulty, k_difficulty, rules_ready),
-    CHOICE("Rounds to win, 1 player", "How many rounds win a fight against the computer (the arcade's MATCH COUNT)." RULES_WHEN, get_match_cpu, set_match_cpu, k_matches, rules_ready),
-    CHOICE("Rounds to win, versus", "How many rounds win a two-player fight." RULES_WHEN, get_match_vs, set_match_vs, k_matches, rules_ready),
-    CHOICE("Continue", "Whether you can carry on after losing.", get_continue_, set_continue_, k_offon, rules_ready),
-    CHOICE("Violence", "The arcade's VIOLENCE setting. Level 3: red blood. Levels 1 and 2: a white splash instead." RULES_WHEN, get_violence, set_violence, k_violence, rules_ready),
+    CHOICE("Timer speed", "How fast the round timer counts down (the arcade's TIME COUNT SPEED)." RULES_WHEN, get_time_speed, set_time_speed, k_speed, rules_ready),
+    CHOICE("Damage, 1 player", "How much a hit takes off in fights against the computer (the arcade's DAMAGE LEVEL (CPU): mini, normal, max)." RULES_WHEN, get_damage_cpu, set_damage_cpu, k_damage, rules_ready),
+    CHOICE("Damage, versus", "How much a hit takes off in two-player fights (DAMAGE LEVEL (VS))." RULES_WHEN, get_damage_vs, set_damage_vs, k_damage, rules_ready),
+    CHOICE("Rounds to win, 1 player", "How many rounds win a fight against the computer (the arcade's MATCH COUNT (CPU))." RULES_WHEN, get_match_cpu, set_match_cpu, k_matches, rules_ready),
+    CHOICE("Rounds to win, versus", "How many rounds win a two-player fight (MATCH COUNT (VS))." RULES_WHEN, get_match_vs, set_match_vs, k_matches, rules_ready),
+    CHOICE("Event mode", "The arcade's EVENT MODE operator setting, meant for tournaments." RULES_WHEN, get_event, set_event, k_offon, rules_ready),
+    CHOICE("Violence", "The arcade's VIOLENCE setting." RULES_WHEN, get_violence, set_violence, k_offon, rules_ready),
     CHOICE("Sound in the title demo", "Whether the demo fights play sound while nobody is playing.", get_demo_sound, set_demo_sound, k_offon, rules_ready),
-    CHOICE("Credit counter on screen", "Shows or hides the CREDIT count in the corner of the screen.", get_credit_shown, set_credit_shown, k_offon, rules_ready),
-    CHOICE("One coin for versus", "The arcade's 1 COIN VS setting: a second player can join a fight on the first player's coin.", get_coin_vs, set_coin_vs, k_offon, rules_ready),
 };
 // Online play (netplay.cpp). Hosting and joining restart the game: both players' machines start from power on
 // with the host's settings, which is what keeps them identical.

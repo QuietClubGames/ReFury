@@ -6,6 +6,7 @@
 // Wiring follows MAME src/mame/snk/hng64.cpp (ioport0/1/3/7 handlers, tempio irq timers).
 #include "savestate.h"
 #include "hw.h"
+#include "product.h"
 #include "input.h"
 #include "iomcu/tlcs870.h"
 
@@ -23,7 +24,7 @@ uint16_t m_ex_ramaddr = 0, m_ex_ramaddr_upper = 0;
 uint8_t* g_dpram = nullptr;                    // host-native words: byte a at [a ^ 3]
 
 // Timing: the MCU gets 8 MHz worth of cycles per emulated second, converted from ticks.
-constexpr uint64_t MCU_CYCLES_PER_FRAME = 134612;   // 8 MHz / 59.43 Hz
+constexpr uint64_t MCU_CYCLES_PER_FRAME = (uint64_t)(8000000.0 / FRAME_HZ + 0.5);   // 8 MHz / frame rate (product.h)
 uint32_t g_ticks_per_frame = 50000;
 uint64_t g_last_tick = 0, g_cycle_remainder = 0;
 uint64_t g_int0_off_at = 0;

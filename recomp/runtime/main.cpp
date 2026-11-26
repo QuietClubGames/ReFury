@@ -3,7 +3,7 @@
 //     --frames N            stop after N frames (default: run until the window is closed)
 //     --headless            no window, run as fast as possible
 //     --no-throttle         window, but don't limit to 60 fps
-//     --scale N             window N x 448 lines tall for this run (default: settings.ini)
+//     --scale N             window N x PICTURE_H lines tall for this run (default: settings.ini)
 //     --dump-dir DIR        save frames as .bmp into DIR, chosen with:
 //     --dump-frames A,B,C   ...these frame numbers
 //     --dump-every N        ...every Nth frame

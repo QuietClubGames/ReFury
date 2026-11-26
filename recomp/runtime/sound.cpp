@@ -9,6 +9,7 @@
 // of cycles, and the sound chip's 44.1 kHz output is derived from the V53's own cycle count,
 // so chip register writes happen at the right sample.
 #include "hw.h"
+#include "product.h"
 #include "l7a1045.h"
 #include "audio_out.h"
 #include "audiocpu/v53a.h"
@@ -35,7 +36,7 @@ uint8_t m_bank[16];
 uint16_t main_latch[2] = {}, sound_latch[2] = {};
 
 // Timing
-constexpr uint64_t V53_CYCLES_PER_FRAME = 538449;      // 32 MHz / 59.43 Hz
+constexpr uint64_t V53_CYCLES_PER_FRAME = (uint64_t)(32000000.0 / FRAME_HZ + 0.5);   // 32 MHz / frame rate (product.h)
 constexpr double SAMPLES_PER_CYCLE = 44100.0 / 32000000.0;
 uint32_t g_ticks_per_frame = 50000;
 uint64_t g_last_tick = 0, g_cycle_remainder = 0;

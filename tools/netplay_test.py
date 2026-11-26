@@ -80,8 +80,9 @@ def merged_script(host, join, delay):
 
 
 rng = random.Random(a.seed)
-host_steps = make_steps(rng, 1800, 1900, a.frames)     # (the title is up from about frame 1700)
-join_steps = make_steps(rng, 2000, 2060, a.frames)
+# Fatal Fury: the title is up at about frame 3100; Start counts once the "How to play" demo is running (3500).
+host_steps = make_steps(rng, 3100, 3500, a.frames)
+join_steps = make_steps(rng, 3600, 3660, a.frames)
 paths = {k: os.path.join(out, k + '.txt') for k in ('host', 'join', 'merged')}
 write_script(paths['host'], local_script(host_steps))
 write_script(paths['join'], local_script(join_steps))
@@ -95,9 +96,6 @@ if a.windowed:
 def start(name, extra, sim=None):
     env = dict(os.environ)
     env.pop('FATFURWA_NET_SIM', None)
-    # An online game widens the stage's visibility test by a fixed factor on both sides (runtime/kernel.cpp,
-    # NETPLAY_WIDE_CULL); the ordinary run it is compared with has to do the same to end with the same memory.
-    env['FATFURWA_WIDE_CULL'] = '1.75'
     if sim:
         env['FATFURWA_NET_SIM'] = sim
     log = open(os.path.join(out, name + '.log'), 'w')

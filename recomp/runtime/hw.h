@@ -27,8 +27,9 @@ void hw_report(void);                  // prints the hardware access summary
 // the two jobs.
 // The arcade's own operator settings (Test menu: GAME OPTIONS and COIN/CREDIT SETTING), for the pause menu's
 // Game and Rules pages. Values are the game's own numbers (hw.cpp has the table).
-enum HwGameOption { GOPT_FREE_PLAY, GOPT_DIFFICULTY, GOPT_CONTINUE, GOPT_MATCH_CPU, GOPT_MATCH_VS, GOPT_VIOLENCE,
-                    GOPT_DEMO_SOUND, GOPT_CREDIT_SHOWN, GOPT_COIN_VS, GOPT_COUNT };
+enum HwGameOption { GOPT_FREE_PLAY, GOPT_DIFFICULTY, GOPT_TIME_SPEED, GOPT_DAMAGE_CPU, GOPT_DAMAGE_VS,
+                    GOPT_MATCH_CPU, GOPT_MATCH_VS, GOPT_EVENT, GOPT_VIOLENCE, GOPT_LANGUAGE, GOPT_DEMO_SOUND,
+                    GOPT_COUNT };
 bool hw_game_options_ready(void);           // false until the game has set up / loaded its settings
 int  hw_game_option_get(int option);        // -1 when not ready
 void hw_game_option_set(int option, int value);   // saved (nvram) and applied to the running game

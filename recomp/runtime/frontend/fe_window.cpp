@@ -1,5 +1,5 @@
-// Win32 window: shows the 512x448 picture through Direct3D 11 (fe_d3d11.cpp), or GDI as a fallback; window /
-// borderless / exclusive full screen; frame pacing (the arcade's 59.43 Hz, or vsync); the pause loop that
+// Win32 window: shows the 512 x PICTURE_H picture through Direct3D 11 (fe_d3d11.cpp), or GDI as a fallback; window /
+// borderless / exclusive full screen; frame pacing (the arcade's FRAME_HZ, or vsync); the pause loop that
 // keeps the menu running while emulated time stands still; the --menu-test screenshot option.
 //
 // Adapted from ReLayer (port/pc/video_win32.c and parts of main.c), Copyright (c) 2026 The ReLayer project,
@@ -28,7 +28,7 @@ static LARGE_INTEGER g_freq;
 static std::atomic<uint64_t> g_activity;
 static std::atomic<bool> g_in_sizemove;
 int g_aspect_mode;
-float g_ui_fps = 59.43f;
+float g_ui_fps = (float)FRAME_HZ;
 bool g_no_save;
 
 // ---------------------------------------------------------------- small helpers
@@ -185,7 +185,7 @@ void video_set_pacing(int pacing) {
     if (g_use_d3d) d3d_set_sync(interval);
     static int logged = -1;
     if (logged != interval) {
-        fe_log("video: pacing %s", interval ? "by the display's vsync" : g_opt.throttle ? "to the arcade's 59.43 Hz" : "off (as fast as possible)");
+        fe_log("video: pacing %s", interval ? "by the display's vsync" : g_opt.throttle ? "to the arcade's " FRAME_HZ_TEXT " Hz" : "off (as fast as possible)");
         logged = interval;
     }
 }
@@ -258,7 +258,7 @@ void fe_window_open(void) {
     pad_init();
     menu_host_init();                // applies the settings (full screen, filter, pacing...)
     if (g_opt.scale > 0 && g_settings.display_mode == DISPLAY_WINDOW)      // --scale N for this run
-        place_window(448 * g_opt.scale * (g_settings.aspect == ASPECT_WIDE ? 16 : 12) / 9, 448 * g_opt.scale, MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), false);
+        place_window(PICTURE_H * g_opt.scale * (g_settings.aspect == ASPECT_WIDE ? 16 : 12) / 9, PICTURE_H * g_opt.scale, MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), false);
     if (const char* e = getenv("FATFURWA_WINDOW")) {      // tests: FATFURWA_WINDOW=WxH, any window shape
         int w = 0, h = 0;
         if (sscanf(e, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 240 && g_settings.display_mode == DISPLAY_WINDOW)
@@ -317,7 +317,7 @@ static void present(const uint32_t* rgb, int w, int h) {
 
 // Wait for the next tick of a fixed schedule (no drift). Needs timeBeginPeriod(1) for Sleep(1) to be ~1 ms.
 static void timer_pace() {
-    const double frame = (double)g_freq.QuadPart * 0.016826519;      // HNG64: ~59.43 Hz (MAME tcram_w)
+    const double frame = (double)g_freq.QuadPart / FRAME_HZ;          // the arcade's frame (product.h)
     static double next;
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
@@ -492,9 +492,9 @@ static bool g_stalled;
 int fe_dialog_frame(const char* title, const char* body, const char* key, const char* label) {
     g_activity++;
     if (!g_wnd) { Sleep(2); return 0; }
-    static uint32_t black[512 * 448];
+    static uint32_t black[512 * PICTURE_H];
     const uint32_t* rgb = g_last_rgb ? g_last_rgb : black;
-    const int w = g_last_rgb ? g_last_w : 512, h = g_last_rgb ? g_last_h : 448;
+    const int w = g_last_rgb ? g_last_w : 512, h = g_last_rgb ? g_last_h : PICTURE_H;
     g_shown++;
     test_keys_tick();
     MSG msg;

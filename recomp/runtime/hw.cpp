@@ -1,6 +1,7 @@
 // Hyper Neo Geo 64 hardware layer: memory map, registers, DMA, interrupts, timing.
 // Reference: MAME src/mame/snk/hng64.cpp (main_map, sysregs, irqc, dmac, dualport, rtc).
 #include "hw.h"
+#include "product.h"
 #include "input.h"
 #include "video.h"
 #include "menu_art.h"
@@ -371,40 +372,51 @@ void hw_write16(uint32_t a, uint16_t v) { access_write(a, v, 2); }
 void hw_write8(uint32_t a, uint8_t v)   { access_write(a, v, 1); }
 
 // ---- the arcade's operator settings ---------------------------------------------------------
-// Found by changing each option in the Test menu and comparing the save memory (tools/testmenu.py;
-// NOTES.md, "Arcade options"). Each is a 32-bit word in the nvram's settings block, which starts with the
-// text "BACKUP M" at 0x2000 once the game has set it up. The game keeps no copies in RAM (booting with one
-// option changed leaves RAM the same, tools/optram.py): it reads the nvram when it needs a setting, so
-// writing the nvram is enough. There is no checksum. Offsets are for Samurai Shodown 64 (set sams64). TODO(fatfurwa): still SamSho 64's. Redo for fatfurwa.
-// LANGUAGE (0x2060 and 0x2064, 0 Japanese / 1 English) is left to the Test menu.
+// Found by changing each option in the Test menu, leaving through every EXIT (the game saves only then)
+// and comparing the save memory (tools/testmenu.py; NOTES.md, "Arcade options"). Each is one byte in the
+// settings block at nvram 0x2000-0x2A57, which starts with "FATAL_FURY_WILD_ANBITION v_0.01A".
+// The game works from a copy of that block in RAM at 0x800E1360 (func_8006565C loads it at boot and
+// checks it; func_800656E4 saves it), so a change goes into both. The block ends with a checksum at
+// 0x2A54: the XOR of the 0x295 32-bit words before it. If it doesn't match at boot the game starts its
+// settings again, so it is redone in both copies after every change.
 namespace {
 struct GameOption { uint16_t nv; uint8_t lo, hi; };
 const GameOption k_game_options[GOPT_COUNT] = {
-    {0x2047, 0, 1},   // FREEPLAY (COIN/CREDIT SETTING page)   0 off, 1 on
-    {0x2053, 0, 3},   // DIFFICULTY         0 easy, 1 normal, 2 hard, 3 hardest
-    {0x205B, 0, 1},   // CONTINUE           0 off, 1 on
-    {0x204B, 0, 4},   // MATCH COUNT (CPU)  0 = 1 match ... 4 = 5 matches
-    {0x204F, 0, 4},   // MATCH COUNT (VS)
-    {0x2057, 0, 2},   // VIOLENCE           0 = level 1 ... 2 = level 3
-    {0x206B, 0, 1},   // DEMO SOUND         0 off, 1 on
-    {0x205F, 0, 1},   // CREDIT             0 off, 1 on: whether the credit count is shown
-    {0x203F, 0, 1},   // 1 COIN VS          0 off, 1 on
+    {0x202A, 0, 1},   // FREEPLAY (SYSTEM OPTIONS > COIN/CREDIT SETTINGS)   0 off, 1 on
+    {0x2020, 0, 3},   // DIFFICULTY          0 easy, 1 normal, 2 hard, 3 hardest
+    {0x2021, 0, 2},   // TIME COUNT SPEED    0 slow, 1 normal, 2 fast
+    {0x2022, 0, 2},   // DAMAGE LEVEL (CPU)  0 mini, 1 normal, 2 max
+    {0x2023, 0, 2},   // DAMAGE LEVEL (VS)
+    {0x2024, 0, 4},   // MATCH COUNT (CPU)   0 = 1 match ... 4 = 5 matches
+    {0x2025, 0, 4},   // MATCH COUNT (VS)
+    {0x2026, 0, 1},   // EVENT MODE          0 off, 1 on
+    {0x2027, 0, 1},   // VIOLENCE            0 off, 1 on
+    {0x2028, 0, 1},   // LANGUAGE            0 Japanese, 1 English
+    {0x2029, 0, 1},   // DEMO SOUND          0 off, 1 on
 };
+constexpr uint32_t SETTINGS_RAM = 0x800E1360u, SETTINGS_NV = 0x2000u, SETTINGS_WORDS = 0x295u;
 uint8_t* nvram_byte(uint32_t off) { return (uint8_t*)hw_phys_words(0x1F800000 + (off & ~3u)) + ((off & 3) ^ 3); }
+uint32_t* nvram_word(uint32_t off) { return hw_phys_words(0x1F800000 + off); }
+bool signature_at(uint32_t (*read)(uint32_t), uint32_t base) {
+    static const char sig[] = "FATAL_FURY_WILD_";
+    for (int i = 0; i < 16; i += 4) {
+        const uint32_t w = read(base + i);
+        for (int k = 0; k < 4; k++) if ((uint8_t)(w >> (24 - 8 * k)) != (uint8_t)sig[i + k]) return false;
+    }
+    return true;
+}
+uint32_t read_nv(uint32_t off) { return *nvram_word(off); }
 }
 
-// Ready = the game has set up its settings block (a blank save memory has no header yet; the game writes
-// its defaults a few seconds after power on, and would overwrite anything changed before that).
+// Ready = the game has loaded its settings into RAM (shortly after power on) and the save memory has them.
 bool hw_game_options_ready(void) {
     if (!g_ram) return false;
-    static const char sig[] = "BACKUP M";
-    for (int i = 0; i < 8; i++) if (*nvram_byte(0x2000 + i) != (uint8_t)sig[i]) return false;
-    return true;
+    return signature_at(hw_read32, SETTINGS_RAM) && signature_at(read_nv, SETTINGS_NV);
 }
 
 int hw_game_option_get(int option) {
     if (option < 0 || option >= GOPT_COUNT || !hw_game_options_ready()) return -1;
-    return *nvram_byte(k_game_options[option].nv);
+    return hw_read8(SETTINGS_RAM + (k_game_options[option].nv - SETTINGS_NV));
 }
 
 void hw_game_option_set(int option, int value) {
@@ -413,7 +425,15 @@ void hw_game_option_set(int option, int value) {
     const GameOption& o = k_game_options[option];
     if (value < o.lo) value = o.lo;
     if (value > o.hi) value = o.hi;
+    hw_write8(SETTINGS_RAM + (o.nv - SETTINGS_NV), (uint8_t)value);
     *nvram_byte(o.nv) = (uint8_t)value;
+    uint32_t x_ram = 0, x_nv = 0;
+    for (uint32_t i = 0; i < SETTINGS_WORDS; i++) {
+        x_ram ^= hw_read32(SETTINGS_RAM + i * 4);
+        x_nv ^= *nvram_word(SETTINGS_NV + i * 4);
+    }
+    hw_write32(SETTINGS_RAM + SETTINGS_WORDS * 4, x_ram);
+    *nvram_word(SETTINGS_NV + SETTINGS_WORDS * 4) = x_nv;
     fprintf(stderr, "[options] arcade option %d = %d\n", option, value);
 }
 
@@ -649,7 +669,23 @@ void hw_init(const HwConfig* cfg) {
         ((uint32_t*)b)[i] = (uint32_t)bios[i * 4] << 24 | bios[i * 4 + 1] << 16 | bios[i * 4 + 2] << 8 | bios[i * 4 + 3];
 
     add_region(0x1F700000, 0x2200, false, "sysregs");
-    add_region(0x1F800000, 0x4000, false, "nvram");
+    uint8_t* nv = add_region(0x1F800000, 0x4000, false, "nvram");
+    {
+        // Fatal Fury: Wild Ambition doesn't set its save memory up by itself: MAME starts it from one of
+        // four files in the ROM set, chosen by the BIOS region (ROM_START(fatfurwa), ROMX_LOAD(...,
+        // ROM_BIOS(n))). A saved nvram.bin, loaded after this (fe_nvram_init), replaces it.
+        // The files hold the bytes as MAME keeps them in memory on a little-endian PC: each 32-bit word
+        // little-endian. (Read as big-endian, the game sees a bad signature and clears its settings.)
+        const char* bf = cfg->bios_file ? cfg->bios_file : "brom1.bin";
+        const char* def = !strcmp(bf, "bios_us.bin") ? "default_nvram_usa"
+                        : !strcmp(bf, "bios_export.bin") ? "default_nvram_others"
+                        : !strcmp(bf, "bios_korea.bin") ? "default_nvram_korea" : "default_nvram_japan";
+        auto d = read_file(dir + "/" ROM_SET "/" + def);
+        if (d.size() != 0x4000) hw_fatal("%s/%s: expected 16384 bytes, got %zu", ROM_SET, def, d.size());
+        for (size_t i = 0; i < d.size() / 4; i++)
+            ((uint32_t*)nv)[i] = (uint32_t)d[i * 4 + 3] << 24 | d[i * 4 + 2] << 16 | d[i * 4 + 1] << 8 | d[i * 4];
+        fprintf(stderr, "[nvram] power-on contents: %s\n", def);
+    }
     add_region(0x1F808000, 0x800, false, "dualport");
     add_region(0x20000000, 0x20000, false, "sprite ram");
     add_region(0x20100000, 0x80000, false, "tilemap ram");

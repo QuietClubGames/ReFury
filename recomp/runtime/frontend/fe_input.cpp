@@ -199,13 +199,14 @@ static const char* k_fb_names[FB_COUNT] = {"up", "down", "left", "right", "a", "
 static const char* const k_scheme_names[SCHEME_COUNT] = {"standard", "neogeo", "custom"};
 static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
 
-// The cabinet has a stick and four buttons in a row: A weak slash, B strong slash, C kick, D the button
-// that moves the fighter around the arena (with the stick).
+// The cabinet has a stick and four buttons in a row: A punch, B kick, C strong attack, and D, which with the
+// stick moves the fighter into the background or the foreground (the game's own "How to play" demo).
 #define S(x) (1u << (x))
 #define DPAD S(SRC_DUP), S(SRC_DDOWN), S(SRC_DLEFT), S(SRC_DRIGHT)
 static const PadLayout k_presets[SCHEME_CUSTOM] = {
-    // Standard: the slashes on X and Y, kick on A, D on B and on the right bumper (easy to hold while moving).
-    {{DPAD, S(SRC_X), S(SRC_Y), S(SRC_A), S(SRC_B) | S(SRC_RB), S(SRC_START), S(SRC_BACK)}, {ROLE_STICK, ROLE_OFF}},
+    // Standard: punch on X, kick on A, strong attack on Y, D on B and on the right bumper (easy to hold while
+    // moving).
+    {{DPAD, S(SRC_X), S(SRC_A), S(SRC_Y), S(SRC_B) | S(SRC_RB), S(SRC_START), S(SRC_BACK)}, {ROLE_STICK, ROLE_OFF}},
     // Neo Geo pad: the four buttons where a Neo Geo controller has them (A bottom, B right, C left, D top).
     {{DPAD, S(SRC_A), S(SRC_B), S(SRC_X), S(SRC_Y), S(SRC_START), S(SRC_BACK)}, {ROLE_STICK, ROLE_OFF}},
 };
@@ -319,7 +320,8 @@ static void save(const Bindings* b, const char* path) {
                "# Keys: A-Z 0-9 up down left right space enter shift ctrl alt num0-num9 f1 ... or vkXX (hex), or none\n"
                "# Controller buttons: A B X Y LB RB LT RT START BACK LS RS DUP DDOWN DLEFT DRIGHT NONE;\n"
                "#   several can share one control: p1_d_pad = B RB. A key or button can be on several controls.\n"
-               "# a b c d are the cabinet's four buttons: weak slash, strong slash, kick, and the D button.\n"
+               "# a b c d are the cabinet's four buttons: punch, kick, strong attack, and D (with the stick: move\n"
+               "#   into the background or the foreground).\n"
                "# scheme: standard, neogeo or custom. The _pad and _stick lines are the custom layout.\n"
                "# left_stick / right_stick: stick (it is the arcade stick) or off.\n"
                "# Fixed: Esc / Tab menu, F2 Test, 9 Service, F11 or Alt+Enter full screen.\n\n");

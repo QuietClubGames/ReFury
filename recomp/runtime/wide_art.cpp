@@ -1,5 +1,6 @@
 // Widescreen replacement art (see wide_art.h).
 #include "wide_art.h"
+#include "video.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -97,7 +98,7 @@ bool decode(Entry& e) {
         SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
         SUCCEEDED(conv->Initialize(frame, k_GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0,
                                    WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(conv->GetSize(&w, &h)) && h == 448 && w > 0 && w <= 4096) {
+        SUCCEEDED(conv->GetSize(&w, &h)) && h == VIDEO_H && w > 0 && w <= 4096) {
         std::vector<uint8_t> bgra((size_t)w * h * 4);
         if (SUCCEEDED(conv->CopyPixels(nullptr, w * 4, (UINT)bgra.size(), bgra.data()))) {
             e.w = (int)w;
@@ -116,7 +117,7 @@ bool decode(Entry& e) {
     if (frame) frame->Release();
     if (dec) dec->Release();
     wic->Release();
-    if (!ok) fprintf(stderr, "[wide art] could not read %s (it must be a PNG 448 lines high)\n", e.path.c_str());
+    if (!ok) fprintf(stderr, "[wide art] could not read %s (it must be a PNG as high as the picture)\n", e.path.c_str());
     return ok;
 }
 #else
@@ -132,7 +133,7 @@ uint64_t wide_art_key(const uint32_t* px, int stride) {
     }
     uint8_t line[512 * 4];
     uint32_t c[2] = {0, 0};
-    for (int y = 0; y < 448; y++) {
+    for (int y = 0; y < VIDEO_H; y++) {
         const uint32_t* row = px + (size_t)y * stride;
         for (int x = 0; x < 512; x++) {
             const uint32_t v = row[x], a = v >> 24;

@@ -1,0 +1,6 @@
+# Jump tables N64Recomp doesn't recognise, so it treats the "jr" as a call through a pointer
+# (its log says "Indirect tail call in func_..."), which then fails at run time with
+# "indirect call to ..., which isn't a known function start".
+# One per line:  <address of the jr>  <every address the table can jump to>
+# tools/fix_generated.py turns the jr into a switch over those addresses.
+#

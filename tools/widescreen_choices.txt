@@ -1,0 +1,5 @@
+# Corrections to tools/widescreen_work.py's own sorting, made by looking at the pictures (2026-11-21).
+# draw     <owner>__<graphic>   a painted picture: goes to 1_worth_drawing
+# stretch  <owner>__<graphic>   not worth drawing: the game stretches it (or leaves it, when it reaches one side only)
+# scenery  <owner>__<graphic>   a stage's own backdrop that the rip took for a screen picture: the game
+#                               draws it on past the screen edges by itself, nothing to do

@@ -1,0 +1,223 @@
+# ReFury: working notes
+
+The project diary for the Fatal Fury: Wild Ambition recomp: what was found, how, and what is still open.
+The board-level background is in the sister projects' diaries, `D:\Buriki\NOTES.md` (most of the hardware)
+and `D:\SamSho 64\NOTES.md` (the fighting-game work this tree comes from).
+
+## 2026-11-26: start
+
+### What the project is
+
+Same kind of PC version as ReBuriki, ReSho 64 and ReBusters 2nd: N64Recomp translates the game's VR4300
+code, the runtime stands in for the HNG64 board (ports of MAME's driver), the D3D11 front end gives the
+pause menu, enhanced 3D, widescreen, controls and rollback netplay, and `Setup.exe` builds the game on the
+player's PC from their own `fatfurwa.zip` and `hng64.zip`. The owner named it **ReFury** and wants it to
+look, install and play like the other recomps.
+
+The owner's choice: **arcade version only.** The PlayStation version's extras are parked (see the end).
+
+### How the tree was made
+
+Copied from `D:\SamSho 64` (the source files its `.gitignore` would keep, minus its `mash*.txt` test
+scripts), because it is the newest fighter and keeps its names in one place. `third_party` is a folder
+link to `D:\Buriki\third_party`, as in SamSho 64 and Beast Busters.
+
+Done in the copy:
+
+- Names: `product.h` and `tools/install/product.py` say ReFury / Fatal Fury: Wild Ambition / `fatfurwa`.
+  Every `sams64` became `fatfurwa` and every `SAMS64_` environment variable `FATFURWA_`.
+  `recomp/sams64.toml` is now `recomp/fatfurwa.toml`.
+- ROM loading follows MAME's `ROM_START(fatfurwa)`, which has the same layout as buriki: 8 MB scroll and
+  sprite chips (64 MB regions), one bank of three vertex chips, four sound chips (`video.cpp`,
+  `video3d.cpp`, `sound.cpp`, `hw.cpp`, `tools/build_image.py`).
+- The installer's checksum table (`build_from_rom.py`) lists fatfurwa rev. A's files, including the four
+  `default_nvram_*` files (see below). Its messages, the packaged README and Setup's header name the game.
+- The netplay build string is now "ReFury netplay 1", so a ReFury never links with a ReSho 64.
+- The SamSho 64-only data is emptied, keeping each file's explanation: `tools/data/functions_game.txt`,
+  `tools/extra_functions.txt`, `tools/manual_jump_tables.txt`, `tools/widescreen_choices.txt`,
+  `tools/widescreen_moments.txt` and `recomp/runtime/wide_kinds.inc` (one dummy entry keeps the array
+  valid). `functions_bios.txt` and `bios_seeds.txt` are kept: the BIOS is the same.
+- `.gitignore` also keeps out `*.cue`, `*.STR` and `*.XA` (the PS1 disc and anything taken from it).
+
+### What is known about the game
+
+From the program ROM (put together the way MAME's `ROM_LOAD32_WORD_SWAP` does):
+
+- Header text "Garou Densetsu 64"; builds dated 1999/01/05 ("Program by JKR").
+- The name table (at 0x87084 in the 16 MB program) lists 13 entries after a "DUMMY NAME": Terry Bogard,
+  Andy Bogard, Joe Higashi, Mai Shiranui, Geese Howard, Kim Kaphwan, Billy Kane, Ryuji Yamazaki, Raiden,
+  Toji Sakata, Li Xiangfei, Tsugumi Sendo and "Geese Howard2" (the boss version). Geese and Xiangfei are
+  hidden in the arcade.
+
+From MAME's driver (`third_party/mame/src/mame/snk/hng64.cpp`, `hng64_v.cpp`), the things that differ from
+the other HNG64 games:
+
+1. **Picture: 512x432 at 61.651673 Hz** (`hng64_v.cpp` ~1415, tcram 0x08 = `0200 01b0`). Every other
+   game is 512x448 at 59.43 Hz. MAME says the 61.65 Hz is not verified. Both numbers are written into
+   the runtime in many places (see the list below).
+2. **Raster interrupt (irq level 1) splits the tilemaps for the floor** (`hng64.cpp` ~2193,
+   `hng64_v.cpp` ~645): a tilemap's enable bit is changed part-way down the screen. Our runtime doesn't
+   generate this interrupt and draws the whole frame at vblank (ReBuriki's notes), so the floor will need
+   either the interrupt plus per-line drawing, or the split done by the runtime. This is the first real
+   hardware work.
+3. **Save memory has to come from `default_nvram_<region>`**: MAME's ROM_START comment says the game
+   doesn't set its EEPROM up by itself, and each region needs different defaults. Setup now checks
+   those files; the runtime doesn't use them yet.
+4. A write of 0x40 to system register 0x111c "most notably causes TLBL error in fatfurwa" (`hng64.cpp`
+   ~2155).
+5. The intro uses the framebuffer scroll/scale registers, a full-screen blended tilemap 0, the second
+   fade pair (a bit it turns on only while fading) and 3D palette/matrix state for the helicopter shot.
+6. Sound driver version 1.14 (ReBuriki's game has 1.15).
+7. MAME marks the set IMPERFECT_GRAPHICS and IMPERFECT_SOUND. The sound chip's echo isn't emulated
+   anywhere (as in the other recomps).
+
+### To do, roughly in order
+
+1. ~~Function discovery~~, ~~`fatfurwa.toml`~~, ~~`kernel.cpp`~~ and ~~boot~~: done the same day (next
+   section). Still to do from this step: compare frames with MAME, and boot with each BIOS region.
+2. ~~Title screen, coin and start, then a fight~~: done (the section after next).
+3. **Window build**: run it in a window with sound and look and listen.
+4. (kept for the numbering below)
+5. **432 lines and 61.65 Hz**: `VIDEO_H` in `video.h`, and the 448s and 59.43s in `hd3d.cpp`,
+   `video.cpp`, `video3d.cpp`, `wide_art.cpp`, `frontend/fe_d3d11.cpp`, `frontend/fe_window.cpp`
+   (incl. the 0.016826519 frame period), `frontend/menu.cpp` (the "Arcade speed 59.43 Hz" label),
+   `io_board.cpp` and `sound.cpp` (cycles per frame), `netplay.cpp` (`FRAME_MS`). Measure the real
+   rate from the game's own timing if we can; MAME's figure is a guess.
+6. ~~Raster interrupt and the floor split~~: done (section "the floor"). Still to check against MAME:
+   the exact row of the split, and the enhanced (Direct3D) picture in a window.
+7. **Default save memory** from `default_nvram_<region>` on first boot (`frontend/fe_nvram.cpp`).
+8. **Game-specific runtime bits still SamSho 64's** (all marked or listed here):
+   - `hw.cpp`: the game-option table (nvram offsets for the Rules/Game pages), debug-dip offsets,
+     the vblank-status quirk (tcram 0x48) and the first-boot violence default.
+   - `netplay.cpp`: `WAIT_SP` (the game's stack pointer while waiting for the next frame in a fight).
+   - `menu_art.cpp`: SamSho's select-screen illustrations (ROM 0x3C47E8, palettes 0xF84C00). Find
+     fatfurwa's portraits for the pause-menu picture.
+   - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
+     (`video3d_arena`). Fatal Fury's floor is a tilemap, so widescreen will probably work like ReBuriki's
+     (widen the tilemaps, move the HUD sprites) rather than ReSho 64's.
+   - `video.cpp`: SamSho's fight HUD sprite positions and the full-screen-art widescreen system
+     (`wide_kinds.inc`, now empty).
+   - `frontend/fe_input.cpp` and `menu.cpp`: control schemes and the Rules/Game pages, made for
+     SamSho's buttons and options.
+   - Comments throughout still describe SamSho 64; fix them as each part is redone.
+9. **Unlock Geese and Xiangfei** as a menu option (like ReBuriki's "Unlock Silber")? The owner's call:
+   in ReSho 64 the hidden bosses were left out.
+10. Setup art and icon (`setup_art.png`, `icon_art.png` in the root), and a git history. The folder is a
+    git repository with nothing committed yet.
+
+## 2026-11-26: function discovery and first boot
+
+**How the game loads** (like Buriki One, unlike SamSho 64's own loader): the cart header
+(+0x50..0x5C = 04008000 00008000 00100000 80008000) has the BIOS copy one 4 MB block, cart 0x8000 ->
+RAM 0x8000, and jump to 0x80008000. The entry code sets sp = 0x80008000 and gp = 0x800915D0, copies the
+0x200-byte exception handler 0x800080B0 to the vector at 0x80000180, clears 0x80089D10-0x800F21AF and
+calls main at 0x80039DAC. Code is 0x80008000-0x800768A0 (last `jr ra` at 0x80076890); data follows,
+starting with the random-number table at 0x800768A0. `tools/build_image.py` now builds the RAM image
+this way and checks the header and the entry code; `tools/sections.py` has the one code range.
+
+**Function discovery**: Ghidra (the `SeedAndExport.java` step of `build_recomp.ps1 -Ghidra`, seeded
+with the entry, main and the exception handler in `tools/extra_functions.txt`) found 1267 functions.
+
+**Hand-written CPU functions** (`kernel.cpp`, `[patches] ignored`): 13. Most have a twin in Buriki One:
+- 800080B0 exception handler: pushes 0x48 + 0x18 and calls the dispatcher **0x80008CA0** for an
+  interrupt. `hw_events` now does that by hand, Buriki's way (SamSho's version had SamSho's handler
+  table built in).
+- 800085A0 crash screen, 80009BF0 TLB write, 80009CC0 random numbers (reads Count): as Buriki's
+  800C2420, 800C5C90 and 800C5D30.
+- 800083A0, 800083D4, 80008450, 80008494, 800084BC: FPU control, cache mode and cache flushes (no-ops,
+  except the registers two of them leave behind).
+- `find_kernel_funcs.py` didn't flag functions whose only problem is the `cache` instruction
+  (80008450, 80008494: N64Recomp stopped with "Unhandled instruction: cache"). It does now.
+- SamSho's widescreen wrap (`renamed`, func_800C709C) is gone.
+
+**Build**: N64Recomp translates all 1271 functions with no warnings; everything compiles; `main.cpp`
+calls `func_80008000`.
+
+**First boot** (headless, Japanese BIOS, `--nvram` = a copy of `default_nvram_usa`):
+`fatfurwa.exe --headless --no-sound --frames 3000 --nvram test_nvram.bin --dump-dir frames_boot --dump-every 150`
+runs to the end with no errors. The pictures show the HNG64 logo, the region warning, the SNK logo
+over the city, and the attract intro in 3D (the helicopter, Geese and his men, Terry). Interrupts
+seen: level 0 (vblank), 3 and 17. The I/O board MCU and the sound board are being talked to.
+
+Not checked yet: anything against MAME, the bottom of the picture (the game shows 432 lines, the
+runtime 448), sound, the window build, and the raster interrupt. The menu art finds nothing (it still
+looks for SamSho's table), as expected.
+
+The save memory starts with "FATAL_FURY_WILD_AMBITION_v1.0A" at 0x2000 (byte-swapped in 16-bit
+words), not SamSho's "BACKUP M", so the copied operator-settings code (`hw_game_options_ready`) stays
+off and writes nothing. That is the right state until its table is redone for this game.
+
+## 2026-11-26: title, coin-up and a first fight
+
+Headless, USA BIOS (`--bios bios_us.bin`), `--nvram` = a copy of `default_nvram_usa`:
+
+    fatfurwa.exe --headless --no-sound --bios bios_us.bin --frames 7800 --nvram test_nvram.bin
+        --dump-dir frames_fight --dump-every 90 --input-script "3100=coin1;3106=;3500=p1start;3515=;3700=p1b1;3706="
+
+- **Region**: the USA BIOS gives the US "Parental advisory" warning and "(c) SNK Corp. of America 1998"
+  on the title, so the region comes through.
+- **Title** at about frame 3100. A coin there counts (CREDIT 1). **Start pressed at 3200-3300 is
+  ignored** (the title is fading into the "How to play" demo); at 3500, during the demo, it works.
+  Worth checking against MAME whether the real game also ignores it then.
+- **"How to play"** demo: its captions are in **Japanese** even with the USA BIOS and USA save memory.
+  Check in MAME whether the US version does the same, or whether a language byte isn't being read.
+- **Select Player** with its countdown, the CPU picks the opponent (Joe), world map, "1st stage" card,
+  VS screen, "Round 1 / Fight", and a whole fight against the CPU on the sunset stage: health bars,
+  timer, the 1P/CPU tags, hit counter, special-move effects, knock-down. No errors, no unknown calls.
+- **The floor is missing.** Below the shoreline the picture is black: the fighters stand on nothing.
+  This is the tilemap the game switches on part-way down the screen with the raster interrupt (irq
+  level 1), which the runtime doesn't generate (MAME `hng64.cpp` ~2193, `hng64_v.cpp` ~645). Only
+  irq levels 0, 3 and 17 were delivered. **This is the next job.**
+- The picture's bottom 16 lines (448 vs the game's 432) look plain here; not checked closely yet.
+
+## 2026-11-26: the floor (raster interrupt)
+
+**What the game does.** Once a frame `func_8000E380` reads a word at 0x800E3EA8. If it is non-zero it
+writes 0x70 to sysreg 0x101C, then its low byte and its high byte to sysreg 0x100C (the raster line;
+MAME keeps the two writes as two halves and uses the first), and clears bit 1 of sysreg 0x106C. If it is
+zero it sets bit 1 of 0x106C instead. Then it writes the tilemap registers for the top of the screen
+(through 0xC019000A/C, the TLB-mapped video registers, from a table at 0x800A1DAC). The level-1 handler
+0x80039F84 acknowledges the interrupt and calls the routine whose address is at 0x800E3EA0, which
+switches the tilemaps over for the floor.
+
+**MAME** (`hng64.cpp` `hng64_irq`, `vregs_w`): 264 line-pairs per frame, 224 visible (the 448 picture
+rows), vblank at 224. Interrupt level 1 comes at line-pair `pos[0] + 8` if that is below 224. A write
+that changes a video register first draws the screen up to the current row (`update_partial`), so the
+rows above the split keep the old registers.
+
+**Here:**
+- `hw.cpp`: writes to 0x100C fill `g_raster_pos[2]` in turn; `schedule_raster()` works out the tick
+  (frame start + (40 + pos + 8) / 264 of a frame) when a write comes and at each vblank; a line already
+  passed waits for the next frame. When it is due, and bit 1 of 0x106C is clear, `hw_events` tells the
+  picture (`video_raster_split(2 * (pos + 8))`) and raises level 1. MAME doesn't model the 0x106C bit;
+  the game obviously means it as "no raster interrupt", so it is honoured. The raster state is in the
+  save state (`hw_state`), so rollback keeps it.
+- `video.cpp`: `video_raster_split` keeps a copy of the video registers (`g_regs_top`) and the row.
+  `run_split_lines` draws the back and front tilemap lines above the row with the copy and the rest with
+  the live registers (the pointer is swapped between the two line runs, never during one). The split is
+  forgotten after each drawn frame.
+
+**Result** (headless, USA BIOS, 9600 frames): the floor is drawn and joins the background cleanly (the
+snow stage, Terry against Andy). Level 1 was delivered 6314 times in 7800 frames. The whole loop still
+works: intro, title, how to play, select, VS, a fight with the floor, "Excellent", "Winner", the continue
+countdown, game over and back to the boot screens. No errors.
+
+The CPU's choice of opponent changed from the earlier run (Joe on the sunset stage before, Andy on the
+snow stage now): the game's random numbers come from the cycle counter, so any change in timing changes
+them. Not a problem; worth knowing when comparing runs.
+
+### Parked: the PlayStation version (SLUS-01001)
+
+The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:
+
+- **Arranged soundtrack**: `XA/STGRMX0.XA` and `STGRMX1.XA`, 16 remixed stage tracks, stereo 37.8 kHz.
+  The owner wants this added later, as an Audio-page choice (arcade / arranged). It would be read from the
+  player's own disc at install time, and played in place of the arcade's songs by catching the game's
+  "play song" commands to the sound board. (`STGORG.XA` is the arcade music at 18.9 kHz, worse than the
+  arcade's own; `OTHER.XA` holds jingles.)
+- **Videos** (`STR/`): two openings, a title intro, four story intros and 14 character endings, 320x180.
+  Possible later, optional.
+- **Duck King and Mr. Karate** (PS1 only; `MENU.BIN` has the 14-name table): not part of the arcade data.
+  Adding them would mean converting PS1 models and animation and carrying their moves into the arcade
+  engine. Whether the PS1's move data uses the same format as the arcade's decides the cost; worth
+  checking once the port runs. Not planned for now.

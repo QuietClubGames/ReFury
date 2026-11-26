@@ -1,0 +1,3 @@
+# When each worklist picture shows up in a fight, judged from the picture of the moment
+# (extracted_art/<owner>/<graphic>/where_it_appears.png, made by tools/art_context.py). 2026-11-21, by eye.
+# <graphic>	<when>

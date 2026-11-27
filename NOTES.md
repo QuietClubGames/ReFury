@@ -74,7 +74,8 @@ the other HNG64 games:
 ### To do, roughly in order
 
 1. ~~Function discovery~~, ~~`fatfurwa.toml`~~, ~~`kernel.cpp`~~ and ~~boot~~: done the same day (next
-   section). Still to do from this step: compare frames with MAME, and boot with each BIOS region.
+   section). ~~Compare frames with MAME~~: done (section "against MAME"). Still to do: boot with each BIOS
+   region.
 2. ~~Title screen, coin and start, then a fight~~: done (the section after next).
 3. **Window build**: runs (section "save memory, picture, frame rate"). **Needs a person to play it and
    listen.**
@@ -514,6 +515,28 @@ How they were found:
 Pictures: 06 Terry, 07 Andy, 08 Joe, 09 Mai, 0A Geese (selectable after Billy on this version), 0B Kim,
 0C Billy, 0D Yamazaki, 0E Raiden, 0F Toji, 11 Tsugumi; all 11 checked by eye. 10 is **Li Xiangfei**, the
 hidden fighter: it builds fine but is left out of the menu while unlocking her is undecided.
+
+## 2026-11-27: against MAME
+
+MAME 0.287 (the owner's, in Downloads) run without a window, with a Lua start-up script taking snapshots on
+chosen frames (`-video none -nothrottle -skip_gameinfo -autoboot_script`; its `fatfurwa.zip` lacks
+`default_nvram_others`, so `-rompath` also names this project's `roms`). Compared with ReFury's frame dumps
+(`--headless --dump-every 1`) by finding the best-matching frame for each snapshot.
+
+- **Start-up.** MAME's default run shows no WARNING screen; with `-bios japan` it shows the same one as
+  ReFury's headless run (Japan BIOS), so the region decides that, not the emulation. Same region: ReFury is
+  about 50-60 frames ahead, because it starts the game straight away and skips the BIOS's blue ROM-check
+  screen (MAME frames 10-80), as the other recomps do. After that the offset stays constant.
+- **2D.** Frames with only 2D (the sepia flashback, the SNK logo over black) are identical to MAME's, pixel
+  for pixel, once lined up.
+- **3D timing.** The 3D matches MAME's one frame later: the double-buffered 3D (section "the flash at the
+  cut"), on purpose.
+- **3D framing in the letterboxed intro.** MAME's picture inside the +-144 window is 1.56 times taller
+  (448 / 288): it spreads the small window over the whole screen height and cuts it to the window, so
+  everyone is stretched tall. ReFury treats the window as a viewport at the normal scale (the reading that
+  real-board footage confirmed for Buriki's how-to-play window), so proportions are kept and the letterbox
+  edges still line up exactly. Left as it is; worth a look against footage of the real board's intro.
+- Horizontal placement and the letterbox rows (65-416 of the shown picture) are the same in both.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

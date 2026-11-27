@@ -446,6 +446,16 @@ int hw_game_option_get(int option) {
     return hw_read8(SETTINGS_RAM + (k_game_options[option].nv - SETTINGS_NV));
 }
 
+// The same in the save memory only, before the game has booted and loaded it (a new install's first start).
+void hw_game_option_set_saved(int option, int value) {
+    if (option < 0 || option >= GOPT_COUNT || !signature_at(read_nv, SETTINGS_NV)) return;
+    const GameOption& o = k_game_options[option];
+    *nvram_byte(o.nv) = (uint8_t)std::clamp(value, (int)o.lo, (int)o.hi);
+    uint32_t x_nv = 0;
+    for (uint32_t i = 0; i < SETTINGS_WORDS; i++) x_nv ^= *nvram_word(SETTINGS_NV + i * 4);
+    *nvram_word(SETTINGS_NV + SETTINGS_WORDS * 4) = x_nv;
+}
+
 void hw_game_option_set(int option, int value) {
     if (netplay_active()) return;      // online, the game's options are the host's and fixed for the session
     if (option < 0 || option >= GOPT_COUNT || !hw_game_options_ready()) return;

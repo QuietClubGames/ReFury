@@ -1385,8 +1385,12 @@ void screen_update(bool split) {
         const u32* clut = tilemap_clut(j);
         for (int i = 0; i < 0x1000 && !g_arena; i++) if (clut[i]) g_arena = true;
     }
-    // Samurai Shodown 64's arenas are all 3D (no floor tilemap): its 3D camera says when one is on screen.
+    // (From Samurai Shodown 64, whose arenas are all 3D: its off-centre 3D window marks one. Fatal Fury only uses
+    // the centred full window and the intro's letterbox, so here the floor tilemap above decides; NOTES.md.)
     if (video3d_arena()) g_arena = true;
+    // The K.O. close-up (about 80 frames, the camera looking up from the floor) has no floor layer, but it is
+    // still the fight: the health bars are on screen. Without this the picture dropped to 4:3 for it.
+    if (!g_arena && hud_on_screen()) g_arena = true;
     extract_art();
     const bool treat2d = wide && prepare_wide_2d();
 

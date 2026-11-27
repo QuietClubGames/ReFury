@@ -15,9 +15,9 @@ static std::string g_path;
 static bool g_on;
 static uint8_t g_saved[NVRAM_SIZE];
 static ULONGLONG g_last_check;
-// (A new install starts from the region's default save memory, loaded by hw_init; nothing is changed here.
-// SamSho 64's "violence level 3 on first boot" doesn't apply: this game's VIOLENCE is on or off, and on by
-// default in every region.)
+// A new install starts from the region's default save memory, loaded by hw_init, with VIOLENCE switched on: the
+// factory setting is on for Japan and USA but off for Export and Korea (and the game forces it off whatever the
+// setting in Korea; NOTES.md, "regions and violence").
 
 static void snapshot(uint8_t* out) {
     const uint32_t* w = hw_phys_words(NVRAM_PHYS);
@@ -57,7 +57,8 @@ void fe_nvram_init(const char* path) {
             fe_log("[nvram] %s is %zu bytes, not %u; starting with blank save memory", path, n, NVRAM_SIZE);
         }
     } else {
-        fe_log("[nvram] no %s yet; starting from the region's default save memory", path);
+        fe_log("[nvram] no %s yet; starting from the region's default save memory, violence on", path);
+        hw_game_option_set_saved(GOPT_VIOLENCE, 1);
     }
     snapshot(g_saved);
     g_last_check = GetTickCount64();

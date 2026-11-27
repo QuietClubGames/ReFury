@@ -74,16 +74,17 @@ the other HNG64 games:
 ### To do, roughly in order
 
 1. ~~Function discovery~~, ~~`fatfurwa.toml`~~, ~~`kernel.cpp`~~ and ~~boot~~: done the same day (next
-   section). ~~Compare frames with MAME~~: done (section "against MAME"). Still to do: boot with each BIOS
-   region.
+   section). ~~Compare frames with MAME~~: done (section "against MAME"). ~~Boot with each BIOS region~~:
+   done (section "regions and violence").
 2. ~~Title screen, coin and start, then a fight~~: done (the section after next).
 3. **Window build**: runs (section "save memory, picture, frame rate"). **Needs a person to play it and
    listen.**
 4. (kept for the numbering below)
 5. ~~432 lines and the frame rate~~: done (same section). Frame rate kept at 59.43 Hz, not MAME's
    61.65; one setting in `product.h` if a real board says otherwise.
-6. ~~Raster interrupt and the floor split~~: done (section "the floor"). Still to check against MAME:
-   the exact row of the split, and the enhanced (Direct3D) picture in a window.
+6. ~~Raster interrupt and the floor split~~: done (section "the floor"). The exact row against MAME: not
+   possible the easy way, as the attract demo picks a different fight in MAME (its real clock against the
+   headless run's fixed one); no seam in either (section "regions and violence").
 7. ~~Default save memory~~: done (same section). ~~Switching region with an existing `nvram.bin`~~:
    the game doesn't mind (section "checks while the owner was away").
 8. **Game-specific runtime bits still SamSho 64's** (all marked or listed here):
@@ -93,14 +94,13 @@ the other HNG64 games:
    - ~~`menu_art.cpp`~~: done (section "menu art").
    - ~~The menu's Widescreen page lists SamSho's pictures~~, ~~health bars~~, ~~the right-edge patch~~:
      done (section "widescreen").
-   - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
-     (`video3d_arena`). Fatal Fury's floor is a tilemap, so widescreen will probably work like ReBuriki's
-     (widen the tilemaps, move the HUD sprites) rather than ReSho 64's.
-   - `video.cpp`: SamSho's fight HUD sprite positions and the full-screen-art widescreen system
-     (`wide_kinds.inc`, now empty).
-   - `frontend/fe_input.cpp` and `menu.cpp`: control schemes and the Rules/Game pages, made for
-     SamSho's buttons and options.
-   - Comments throughout still describe SamSho 64; fix them as each part is redone.
+   - ~~`video3d.cpp` arena detection by camera window~~: never fires here (the game sends only the full
+     window and the intro's letterbox); comments say so, the floor tilemap decides.
+   - ~~`video.cpp` fight HUD positions~~: done (section "widescreen"). The per-kind full-screen picture list
+     (`wide_kinds.inc`) stays empty: one menu row covers them all.
+   - ~~Controls and the Rules/Game pages~~: done earlier.
+   - ~~Comments~~: the ones left that name SamSho 64 say where something came from; the window's class name
+     is now ReFuryWindow.
 9. ~~**Unlock Geese and Xiangfei**~~: the owner chose to add it; done (section "Li Xiangfei"). Geese was
    never locked on this version (a hidden box right of Billy).
 10. Setup art and icon (`setup_art.png`, `icon_art.png` in the root): the owner's to supply. ~~Git
@@ -565,6 +565,50 @@ the start-up handshake (build string "ReFury netplay 3"); the bad-connection tes
 checks the same, host = ordinary run). Not tried online with the option on, nor between two real PCs.
 
 Her menu picture (picture 0x10) is in the menu art now: 12 pictures.
+
+## 2026-11-27: regions and violence
+
+**Every region boots and plays.** Headless with each BIOS (`brom1` Japan, `bios_us`, `bios_export`,
+`bios_korea`), the scripted coin-up and a fight, no save memory: all reach the fight; each starts from its own
+default save memory (`default_nvram_japan`, `_usa`, `_others`, `_korea`).
+
+**Violence.** The game reads the BIOS region into 0x800E3EFA (Japan 1, USA 2, Korea 3, Export 4) and, at each
+coin-up (`func_80064020`), copies its saved settings into working bytes: VIOLENCE (save memory 0x2027) into
+0x800E1DC7, LANGUAGE (0x2028) into 0x800E1DC8. **In Korea it then forces violence off and English**,
+whatever the settings. The factory settings have VIOLENCE on in Japan and USA and off in Export and Korea.
+What it changes isn't one picture (this game has no blood): forcing the working byte off from the select
+screen on makes the same scripted fight go differently from the first exchange of hits.
+
+Defaults now: region USA (English, violence on), as before; and a new install's save memory has VIOLENCE
+switched on in every region (`fe_nvram.cpp`, `hw_game_option_set_saved`: save memory and checksum, before the
+game boots). Checked: a first start with the Export BIOS ends with violence on in the save memory and in the
+game. Korea still forces it off: that is the game's own rule for that region, left as it is.
+
+**Floor split against MAME.** MAME's attract demo (Japan BIOS) shows a different fight from ReFury's headless
+one (Mai and Joe at the waterfall against a street fight), because MAME uses the real clock and the headless
+run a fixed one, so no frame lines up. Neither shows a seam.
+
+## 2026-11-27: widescreen in every arena, and the K.O.
+
+Two-player fights in a widescreen window (a scratch driver: both coin up, player 1 starts and skips the
+how-to-play with A, player 2 joins, player 2's cursor is moved to each fighter, both pick, then random
+controls; the arena is player 2's). Player 2's cursor starts on Andy; the bottom row is reached with left +
+down (Billy), then right. All 12 arenas: Andy's night forest, Terry's street, Joe's river at sunset, Raiden's
+canyon, Kim's market, Mai's waterfall, Billy's bridge, Geese's dojo, Yamazaki's alley, Tsugumi's Cosmic
+Bowling, Toji's snowy shipwreck, Xiangfei's Chinatown (with the unlock). The two widescreen strips of every
+third screenshot of each fight, tiled side by side: no junk at the sides anywhere; the straight edges seen in
+the canyon, market and waterfall strips are the scenery's own (checked full size).
+
+**The K.O. dropped to 4:3.** For about 80 frames after a K.O. the game shows a close-up looking up from the
+floor, with the perspective floor layer off, so the frame didn't count as an arena (`FATFURWA_WIDE_WHY=a,b`,
+new in `hd3d.cpp`: why a frame isn't shown wide). Now a frame with the health bars on screen (`hud_on_screen`)
+counts as one too, and the K.O. stays wide with the bars at the edges.
+
+The moments of a round's start, in widescreen (`--shot-frames LIST`, new: window pictures on chosen frames):
+the VS screen wipes to the arena through its letters (4:3 backdrop, a few frames), the ROUND banner streak
+slides in from beyond the left edge, ROUND 1, the red flash before FIGHT (whole width), FIGHT. None of the
+fight's full-screen 2D was found cut at the old edges. The CREDITS counts stay at the 4:3 places until the
+health bars appear, then move out with them (left as it is).
 
 ### Parked: the PlayStation version (SLUS-01001)
 

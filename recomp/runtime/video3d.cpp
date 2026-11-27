@@ -393,9 +393,10 @@ void setCameraProjectionMatrix(const u16* packet) {
     // centre (32 lines lower), which the off-centre frustum below gives. The framebuffer's own
     // vertical position register agrees (0x30000008 low half = 0x2000, i.e. 256, in this game).
     const bool screen_sized = win_r - win_l == 512 && win_t - win_b == 448;
-    // The flat screens (logo, title, character select, versus) use the centred window, top 224. The arena
-    // scenes (fights, the how-to-play demo) use one 22 to 32 lines lower, moving with the camera and
-    // shaking on heavy hits. That is how widescreen knows a scene can be shown wider (video3d_arena).
+    // In Samurai Shodown 64 the flat screens used the centred window and the arena scenes one 22 to 32 lines
+    // lower, which is how its widescreen knew a scene could be shown wider (video3d_arena). Fatal Fury only
+    // sends two windows (FATFURWA_LOG3D through the intro, select and a fight): the centred full one, +-256 x
+    // +-224, and the intro's letterbox, +-256 x +-144. So this never fires here; the floor tilemap decides.
     if (screen_sized && win_t + win_b != 0) g_arena_frame = hw_frame_number();
     const bool sane = win_r > win_l && win_t > win_b && !screen_sized;
     if (sane) {

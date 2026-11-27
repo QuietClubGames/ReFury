@@ -12,6 +12,8 @@
 #include "../hw.h"
 #include "../netplay.h"
 #include "../audio_out.h"
+#include <utility>
+#include <vector>
 #include <mmsystem.h>
 #include <atomic>
 #include <cmath>
@@ -235,14 +237,14 @@ void fe_window_open(void) {
     wc.hInstance = GetModuleHandleA(nullptr);
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    wc.lpszClassName = "Sams64Recomp";
+    wc.lpszClassName = "ReFuryWindow";
     RegisterClassA(&wc);
     int ws = g_settings.window_size >= 0 && g_settings.window_size < k_nsizes ? g_settings.window_size : 2;
     int ww0, wh0;
     video_window_size(ws, &ww0, &wh0);
     RECT r = {0, 0, ww0, wh0};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    g_wnd = CreateWindowA("Sams64Recomp", GAME_NAME, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT,
+    g_wnd = CreateWindowA("ReFuryWindow", GAME_NAME, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT,
                           r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
     QueryPerformanceFrequency(&g_freq);
     timeBeginPeriod(1);              // 1 ms Sleep granularity (default is ~15.6 ms)
@@ -473,7 +475,22 @@ static void one_frame(const uint32_t* rgb, int w, int h) {
     }
     last_fps = now;
     menu_test_tick();
-    if (g_opt.shot_every && g_use_d3d && hw_frame_number() % g_opt.shot_every == 0) {   // --shot-every (tests)
+    // --shot-frames: a list of frames and ranges ("5000,5100-5140")
+    static const std::vector<std::pair<uint32_t, uint32_t>> shot_ranges = [] {
+        std::vector<std::pair<uint32_t, uint32_t>> v;
+        for (const char* p = g_opt.shot_frames; p && *p;) {
+            char* e;
+            const uint32_t a = (uint32_t)strtoul(p, &e, 10);
+            uint32_t b = a;
+            if (*e == '-') b = (uint32_t)strtoul(e + 1, &e, 10);
+            v.push_back({a, b});
+            p = *e ? e + 1 : e;
+        }
+        return v;
+    }();
+    bool listed = false;
+    for (const auto& r : shot_ranges) listed |= hw_frame_number() >= r.first && hw_frame_number() <= r.second;
+    if (g_use_d3d && ((g_opt.shot_every && hw_frame_number() % g_opt.shot_every == 0) || listed)) {   // --shot-every / --shot-frames (tests)
         static char shot[MAX_PATH];
         snprintf(shot, sizeof shot, "%s/shot_%05u.bmp", g_opt.shot_dir ? g_opt.shot_dir : ".", hw_frame_number());
         d3d_request_backbuffer_save(shot);

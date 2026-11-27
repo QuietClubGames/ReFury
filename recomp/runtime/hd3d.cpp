@@ -8,6 +8,7 @@
 #include "hd3d.h"
 #include "video_layers.h"
 #include "video.h"            // VIDEO_H
+#include "hw.h"               // hw_frame_number (diagnostics)
 #include "frontend/hd_hook.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -361,18 +362,32 @@ bool init_once() {
 // widescreen fights. The game's own "is this stage piece on screen" test is widened by it (kernel.cpp).
 float g_wide_factor = 1.0f;
 
+// Diagnostics: FATFURWA_WIDE_WHY=a,b prints, for frames a to b, why a frame isn't shown wide.
+static bool wide_why(const char* why, size_t i, const HdTri* tris) {
+    static uint32_t a = 0, b = 0;
+    static const bool on = getenv("FATFURWA_WIDE_WHY") && sscanf(getenv("FATFURWA_WIDE_WHY"), "%u,%u", &a, &b) == 2;
+    const uint32_t f = hw_frame_number();
+    if (on && f >= a && f <= b) {
+        if (tris) fprintf(stderr, "[wide] frame %u: 4:3, %s (triangle %zu clip %d,%d-%d,%d)\n", f, why, i, tris[i].clip_l,
+                          tris[i].clip_t, tris[i].clip_r, tris[i].clip_b);
+        else fprintf(stderr, "[wide] frame %u: 4:3, %s\n", f, why);
+    }
+    return false;
+}
+
 bool wide_scene(const HdLayers& L, const HdTri* tris, size_t ntri) {
     static const bool force = getenv("FATFURWA_WIDE_ALWAYS") != nullptr;
     if (force) return true;
-    if (!L.arena) return false;
+    if (!L.arena) return wide_why("no arena (floor layer)", 0, nullptr);
     // 3D drawn in a smaller window isn't a full-screen scene. Fatal Fury's intro uses the same perspective floor
     // layer as a fight (so it counts as an arena), but its 3D window is letterboxed (+-144 lines, clip rows
     // 91-421 of 512) with the 2D layers drawing black bars over the 4:3 picture only: it stays 4:3. So do its
     // scenes with no 3D at all (the sepia flashback is a 2D picture over that floor layer); a fight's last frames
     // without 3D are held wide by the caller.
-    if (ntri == 0) return false;
+    if (ntri == 0) return wide_why("no 3D", 0, nullptr);
     for (size_t i = 0; i < ntri; i++)
-        if (tris[i].clip_l > 0 || tris[i].clip_r < 512 || tris[i].clip_t > 0 || tris[i].clip_b < 512) return false;
+        if (tris[i].clip_l > 0 || tris[i].clip_r < 512 || tris[i].clip_t > 0 || tris[i].clip_b < 512)
+            return wide_why("3D in a smaller window", i, tris);
     return true;
 }
 

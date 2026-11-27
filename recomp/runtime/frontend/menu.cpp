@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 // ---------------------------------------------------------------- palette
 #define COL_GOLD        0xE8B64CFFu
@@ -234,7 +235,7 @@ static const Item k_display[] = {
     CHOICE("Display mode", "Borderless keeps alt-tab instant. Exclusive takes over the monitor. Alt+Enter / F11 also switch.", get_display_mode, set_display_mode, k_mode, nullptr),
     DCHOICE("Window size", "Size of the window when not in full screen.", get_window_size, set_window_size, count_winsizes, name_winsize, windowed),
     DCHOICE("Monitor", "Which display to use for full screen (and to place the window on).", get_monitor, set_monitor, count_monitors, name_monitor, nullptr),
-    CHOICE("Picture shape", "The arcade monitor was 4:3. Widescreen shows more of the arena at the sides in fights (needs Enhanced graphics; still in progress, see the Widescreen page).", get_aspect, set_aspect, k_aspect, nullptr),
+    CHOICE("Picture shape", "The arcade monitor was 4:3. Widescreen shows more of the arena at the sides in fights (needs Enhanced graphics; choices on the Widescreen page).", get_aspect, set_aspect, k_aspect, nullptr),
     CHOICE("Graphics", "Enhanced redraws the 3D on your graphics card at high resolution. F9 switches while playing.", get_graphics, set_graphics, k_graphics, nullptr),
     CHOICE("Quality", "Auto picks the sharpest setting your PC can hold at full speed and steps down if it ever can't.", get_quality, set_quality, k_quality, enhanced_on),
     CHOICE("Screen filter", "Sharp, smooth, simple scanlines, or the look of an arcade monitor: CRT (flat) or CRT (curved, like the tube's glass).", get_filter, set_filter, k_filter, nullptr),
@@ -243,15 +244,13 @@ static const Item k_display[] = {
     TOGGLE("Frame rate counter", "Shows frames per second in the corner of the screen.", get_fps, set_fps),
 };
 // Widescreen fights (Display > Picture shape: Widescreen). The big pictures that fill the arcade screen in a
-// fight stop at the old 4:3 edges: each kind can be left 4:3, stretched, or have only its outer parts stretched.
-#define W2D_HOW " Arcade 4:3 leaves it as drawn, Stretched fills the screen, Edges stretched keeps the middle as drawn and pulls only the outer parts out."
-// Fatal Fury: widescreen is still being done (NOTES.md). The fights already show more of the arena at the
-// sides, but the health bars stay in the middle and some backgrounds have a bad patch at the right edge.
-// SamSho 64's rows (health bars at the edges, and its screen-filling pictures: sword clash, super move and
-// so on) are left out until this game's own are found; their settings stay in settings.cpp, unused.
-static const char* info_wide_wip(void) { return "In progress"; }
+// fight stop at the old 4:3 edges: they can be left 4:3, stretched, or have only their outer parts stretched.
+// Fatal Fury has no kinds of screen-filling picture of its own worth a row each (none found in fights so far:
+// K.O., FIGHT and the like are sprites drawn across the wide screen already), so SamSho 64's per-kind rows
+// (sword clash, super move...) are left out; their settings stay in settings.cpp, unused. One row covers them all.
 static const Item k_widescreen[] = {
-    INFO("Widescreen", "Work in progress: fights show more of the arena at the sides, but the health bars stay in the middle and some backgrounds are not finished at the right edge.", info_wide_wip),
+    CHOICE("Health bars", "Where the health bars, portraits, names and power gauges sit in widescreen fights: where the arcade put them, or out at the screen edges.", get_hud_edges, set_hud_edges, k_hud, widescreen_on),
+    CHOICE("Full-screen pictures", "Flashes and pictures that fill the arcade screen in a fight: left 4:3, stretched to fill, or with only their outer parts stretched. Your own widescreen_art pictures come first.", get_wide_2d, set_wide_2d, k_wide2d, widescreen_on),
     CHOICE("Sides outside fights", "The title, character select, versus and other screens stay 4:3. The sides can be black, or filled with a darkened, blurred copy of the picture.", get_wide_sides, set_wide_sides, k_sides, widescreen_on),
 };
 static const Item k_audio[] = {
@@ -591,7 +590,7 @@ static void draw_menu(float vw, float vh) {
     uip_rect(px + 40, py + 190, W - 80, 1, 0, fade(COL_LINE, a), fade(COL_LINE, a), 0, 0, 0);
 
     // rows
-    const float y0 = py + 210, rows_bottom = py + Hh - 124;
+    const float y0 = py + 210, rows_bottom = py + Hh - 136;
     int nvis = 0, sel_vis = 0;      // rows on show, and the chosen row's place among them
     for (int r = 0; r < s->n; r++) {
         if (!item_visible(&s->items[r])) continue;
@@ -724,11 +723,26 @@ static void draw_menu(float vw, float vh) {
         a = a_save;
     }
 
-    // help line for the selected row
-    float fy = py + Hh - 118;
+    // help line for the selected row: one line, or two when it's wider than the panel (broken at a space)
+    float fy = py + Hh - 130;
     uip_rect(px + 40, fy, W - 80, 1, 0, fade(COL_LINE, a), fade(COL_LINE, a), 0, 0, 0);
-    uip_text(px + 62, fy + 18, UI_FONT_SMALL, fade(COL_TEXT_DIM, a),
-             g_edit ? "Type the address, then press Enter. Ctrl+V pastes. Esc cancels." : s->items[g_row[g_sect]].help);
+    {
+        const char* help = g_edit ? "Type the address, then press Enter. Ctrl+V pastes. Esc cancels." : s->items[g_row[g_sect]].help;
+        const float maxw = W - 124;
+        if (uip_text_w(UI_FONT_SMALL, help) <= maxw) {
+            uip_text(px + 62, fy + 24, UI_FONT_SMALL, fade(COL_TEXT_DIM, a), help);
+        } else {
+            std::string first, rest = help;
+            for (size_t sp = rest.find(' '); sp != std::string::npos; sp = rest.find(' ', sp + 1)) {
+                if (uip_text_w(UI_FONT_SMALL, rest.substr(0, sp).c_str()) > maxw) break;
+                first = rest.substr(0, sp);
+            }
+            if (first.empty()) first = rest;
+            rest = rest.size() > first.size() ? rest.substr(first.size() + 1) : std::string();
+            uip_text(px + 62, fy + 10, UI_FONT_SMALL, fade(COL_TEXT_DIM, a), first.c_str());
+            uip_text(px + 62, fy + 10 + uip_line_h(UI_FONT_SMALL), UI_FONT_SMALL, fade(COL_TEXT_DIM, a), rest.c_str());
+        }
+    }
 
     // button hints
     float hx = px + 62, hy = py + Hh - 42;

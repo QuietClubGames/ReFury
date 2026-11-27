@@ -434,9 +434,32 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
     const u32 xmask = width - 1, ymask = height - 1;
     const u32 widthshifted = width << 16, heightshifted = height << 16;
 
+    // Widescreen: a layer pinned to the screen (no wrapping, the arcade's 512 columns are exactly the tilemap's
+    // columns 0-511, unscaled) is a text / flash layer. The arcade never shows the rest of its tilemap, and the
+    // game leaves junk there (Cosmic Bowling: a grid over the right side, the power gauge under it), so the
+    // widescreen sides get nothing from it. A full-screen picture on it is widened like any other one that stops
+    // at the screen edges (prepare_wide_2d).
+    const bool pinned = !wraparound && cliprect.min_x < 0 && incxx == 0x10000 && incxy == 0 &&
+                        ((startx + (u32)source_line_to_use * (u32)incyx) >> 16) == 0;
+
     // (unsigned: the widescreen margin makes min_x negative, and these wrap like the hardware's counters)
-    startx += (u32)cliprect.min_x * (u32)incxx + (u32)source_line_to_use * (u32)incyx;
+    startx +=(u32)cliprect.min_x * (u32)incxx + (u32)source_line_to_use * (u32)incyx;
     starty += (u32)cliprect.min_x * (u32)incxy + (u32)source_line_to_use * (u32)incyy;
+
+    // Diagnostics (env FATFURWA_TMINFO=frame): on that frame, lines 100, 200 and 400, where each layer reads its
+    // tilemap at the widescreen margins and the arcade's own edges, and the tile entries found there.
+    static const int tminfo = getenv("FATFURWA_TMINFO") ? atoi(getenv("FATFURWA_TMINFO")) : -1;
+    if ((int)hw_frame_number() == tminfo && (cliprect.min_y == 100 || cliprect.min_y == 200 || cliprect.min_y == 400)) {
+        auto at = [&](int x, u32& sx, u32& sy) {
+            sx = ((startx + (u32)(x - cliprect.min_x) * (u32)incxx) >> 16) & xmask;
+            sy = ((starty + (u32)(x - cliprect.min_x) * (u32)incxy) >> 16) & ymask;
+        };
+        u32 a, b, c, d, e, f2, g2, h2;
+        at(cliprect.min_x, a, b); at(0, c, d); at(511, e, f2); at(cliprect.max_x, g2, h2);
+        fprintf(stderr, "[tm %d line %d] regs %04X split %d %dx%d wrap %d  x %d:(%u,%u) 0:(%u,%u) 511:(%u,%u) %d:(%u,%u)\n",
+                tm, cliprect.min_y, tileregs, splitside, width, height, wraparound, cliprect.min_x, a, b, c, d, e, f2,
+                cliprect.max_x, g2, h2);
+    }
 
     u32* dest = &g_draw[cliprect.min_y * g_stride + g_xoff + cliprect.min_x];
     u32 cx = startx, cy = starty;
@@ -448,6 +471,7 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
     TileCache tc;
     for (int x = cliprect.min_x; x <= cliprect.max_x; x++, dest++, cx += incxx, cy += incxy) {
         if (x == 0 && cliprect.min_x < 0) mosaic_counter = 0;   // on screen: exactly as without the margin
+        if (pinned && (x < 0 || x >= VIDEO_W)) continue;
         u32 sx, sy;
         if (wraparound) { sx = (cx >> 16) & xmask; sy = (cy >> 16) & ymask; }
         else {
@@ -591,32 +615,35 @@ void draw_sprites_line(int y) {
 }
 
 // "HUD at the screen edges" (widescreen): how far to move one front-layer sprite sideways.
-// This game's fight display, as sprites (FATFURWA_SPRITES on a fight, positions on the 512-wide screen):
-//   health bars            x 48-256 and 256-464, lines 32-70       priority group 2
-//   rage icon / portrait   x 20-68 and 456-504, lines 22-70
-//   clock digits           x 241-271, lines 20-68                   (stays in the middle)
-//   name plates, round markers   x 20-52 and 460-492, lines 70-166
-//   rage gauges            x 16-160 and 319-499, lines 396-416
-//   the other player's INSERT COIN   x 288-496, lines 16-32         priority group 1
+// This game's fight display, as sprites (FATFURWA_SPRITES=<frame> on a fight prints them as "[blk]" lines;
+// places on the 512-wide screen, lines counted with the 16 hidden ones at the top; all priority group 1
+// except the credit counts, group 0):
+//   TIME and its count / INSERT COIN   x 60-218 and 316-448, lines 28-44
+//   health bars and frames             x 36-244 and 284-492, lines 40-76
+//   portraits                          x 12-44 and 480-512, lines 36-84
+//   clock                              x 228-292, lines 32-80            (stays in the middle)
+//   names                              x 84-196 and 332-444, lines 72-88
+//   1P / CPU plates                    x 12-60 and 460-508, lines 74-90
+//   round markers                      x 188-244 and 284-340, lines 88-120
+//   power gauges                       x 12-124 and 388-500, lines 372-420
+//   CREDITS                            x 18-114 and 404-500, lines 422-438
 // Left-hand parts move left and right-hand parts move right by `shift`; the clock and anything across
 // the middle stay. Nothing else moves (hit counts, effects, banners).
-//   top band (ends by line 72):       left / right of the clock's zone (x 224-288)
-//   side columns (above line 260):    only what lies wholly left of x 72 or right of x 440 (with the
-//                                     Japanese BIOS the round markers sit under the upright name plates,
-//                                     at about line 200)
+//   top band (ends by line 124):      left / right half, except what lies wholly in the clock's zone
+//                                     (x 224-296: its second digit, 258-290; the round markers next to
+//                                     it, 212-244 and 284-316, do move)
 //   bottom band (starts at line 360): left / right half
-// Only when the fight display is on screen (hud_on_screen): the how-to-play demo is an arena scene too,
-// and its picture of the control panel sits in the bottom band, where these rules would pull it apart.
+// Only when the fight display is on screen (hud_on_screen): the how-to-play demo is an arena scene too.
 int hud_shift_for(int x, int y, int w, int h, int shift) {
     if (x < 256 && x + w > 256) return 0;                 // across the middle
     const int cx = x + w / 2;
-    if (y + h <= 72) return cx < 224 ? -shift : cx >= 288 ? shift : 0;
-    if (y + h <= 260) return x + w <= 72 ? -shift : x >= 440 ? shift : 0;
+    if (y + h <= 124) return (x >= 224 && x + w <= 296) ? 0 : cx < 256 ? -shift : shift;
     if (y >= 360) return cx < 256 ? -shift : shift;
     return 0;
 }
 
-// The fight display is there when a health bar is: a wide group-2 sprite in the top band on each side.
+// The fight display is there when the health bars are: a sprite block at least 150 wide in the top band on
+// each side of the middle (the bars' frames, 208 wide).
 bool hud_on_screen() {
     const int spriteoffsx = (m_spriteregs[1] >> 0) & 0xffff, spriteoffsy = (m_spriteregs[1] >> 16) & 0xffff;
     bool left = false, right = false;
@@ -626,9 +653,12 @@ bool hud_on_screen() {
         const int chainy = s[2] & 0xf, chainx = (s[2] & 0xf0) >> 4;
         const int next = !(s[2] & 0x100) ? cur + 1 : cur + (chainx + 1) * (chainy + 1);
         const u32 zoomx = s[1] & 0xffff, zoomy = s[1] >> 16;
-        if (zoomx && zoomy && ((s[4] >> 20) & 7) == 2 && chainx >= 9) {
+        if (zoomx && zoomy && ((s[4] >> 20) & 7) <= 2) {
+            const u8 zoom_shift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
+            const s32 dx = (s32)zoomx << zoom_shift;
+            const int w = (int)(((int64_t)(chainx + 1) * 0x100000 + dx - 1) / dx);
             const int x = sext((s16)((s[0] & 0xffff) + spriteoffsx), 10), y = sext((s16)((s[0] >> 16) + spriteoffsy), 10);
-            if (y >= 16 && y < 72) { if (x < 200) left = true; else right = true; }
+            if (w >= 150 && y >= 16 && y < 72) { if (x + w <= 256) left = true; else if (x >= 256) right = true; }
         }
         cur = next;
     }
@@ -1139,11 +1169,11 @@ bool stops_at_edges(const u32* buf, bool one_side) {
 }
 bool stops_at_edges(const u32* buf) { return stops_at_edges(buf, false); }
 
-// A picture cut off at only one edge (the fighter's portrait at one side in a super move, a round-won portrait)
-// counts as well, except on a stage's own scenery layers: the backdrops (settings 0FFA, 0FFF, 0F55) and the tree
-// in front (0F4D) end at one edge of the arcade screen on some stages and are part of the stage, not a picture
-// (an all-fighter check, 2026-11-26: every one-sided cut was one of these or a real full-screen picture).
-bool stage_scenery_regs(u16 r) { return r == 0x0FFA || r == 0x0FFF || r == 0x0F55 || r == 0x0F4D; }
+// A picture cut off at only one edge (a portrait at one side of the screen) counts as well, except on a stage's
+// own scenery. Fatal Fury's arena layers all wrap around (layer setting bit 8: 0FD1, 0FD6, 17DB in Cosmic
+// Bowling) and scroll with the camera, so a piece of scenery that ends at one edge is part of the stage; only a
+// layer that doesn't wrap (the screen layer, 0860) can hold a picture cut at one side.
+bool stage_scenery_regs(u16 r) { return (r >> 8) & 1; }
 
 // Put the player's picture (VIDEO_H lines, `w` wide, centred) into a wide buffer.
 void place_art(u32* buf, const u32* art, int w) {
@@ -1263,12 +1293,21 @@ bool prepare_wide_2d() {
     u32* const keep_draw = g_draw;
     const int keep_stride = g_stride, keep_xoff = g_xoff, keep_ext = g_ext;
     const bool keep_over = g_over_mode;
+    // With the floor's raster split, the rows above it use the registers from the interrupt (run_split_lines):
+    // a layer counts if it is on in either part, and is drawn the way the screen draws it.
+    const bool split_now = g_split_row > g_visarea.min_y && g_split_row <= g_visarea.max_y;
+    static int s_layer;
     for (int j = 0; j < 4; j++) {
-        if (!((get_tileregs(j) >> 6) & 1)) continue;
+        u16 regs = get_tileregs(j);
+        if (split_now && !((regs >> 6) & 1)) {
+            u32* live = m_videoregs; m_videoregs = g_regs_top; regs = get_tileregs(j); m_videoregs = live;
+        }
+        if (!((regs >> 6) & 1)) continue;
         u32* buf = g_layer_px[j];
         memset(buf, 0, sizeof g_layer_px[j]);
         g_draw = buf; g_stride = WIDE_W; g_xoff = WIDE_M; g_ext = WIDE_M; g_over_mode = true;
-        g_lines.run(g_visarea.min_y, g_visarea.max_y, [j](int y) { draw_tilemap(j, y); });
+        s_layer = j;
+        run_split_lines([](int y) { draw_tilemap(s_layer, y); });
         int aw = 0;
         const u32* a = art ? wide_art_find(wide_art_key(buf + WIDE_M, WIDE_W), &aw) : nullptr;
         if (a) {
@@ -1276,8 +1315,8 @@ bool prepare_wide_2d() {
             static int told = 0;
             if (told++ < 40) fprintf(stderr, "[wide art] frame %u: layer %d from your picture\n", hw_frame_number(), j);
         }
-        else if (getenv("FATFURWA_WIDE_TEST") && (fprintf(stderr, "[layer] frame %u layer %d regs %04X stops %d one %d kind %d\n", hw_frame_number(), j, get_tileregs(j), (int)stops_at_edges(buf), (int)stops_at_edges(buf, true), wide_kind_of(j, wide_art_key(buf + WIDE_M, WIDE_W))), false)) {}
-        else if (stops_at_edges(buf, !stage_scenery_regs(get_tileregs(j)))) {
+        else if (getenv("FATFURWA_WIDE_TEST") && (fprintf(stderr, "[layer] frame %u layer %d regs %04X stops %d one %d kind %d\n", hw_frame_number(), j, regs, (int)stops_at_edges(buf), (int)stops_at_edges(buf, true), wide_kind_of(j, wide_art_key(buf + WIDE_M, WIDE_W))), false)) {}
+        else if (stops_at_edges(buf, !stage_scenery_regs(regs))) {
             const int mode = g_widen2d_mode[wide_kind_of(j, wide_art_key(buf + WIDE_M, WIDE_W))];
             if (mode) { widen_buffer(buf, k, mode); g_layer_treat[j] = TREAT_STRETCH; any = true; }
         }
@@ -1522,6 +1561,24 @@ void dump_sprites() {
         if (!(s[1] & 0xffff) || !(s[1] >> 16)) continue;   // zero zoom: not drawn
         if (!s[0] && !s[4]) continue;
         fprintf(stderr, "[spr %u] #%4d pos %08X zoom %08X ctl %08X pal %08X tile %08X\n", f, i, s[0], s[1], s[2], s[3], s[4]);
+    }
+    // The same list as drawn: one line per sprite block, its place and size on the 512-wide screen.
+    const int offx = m_spriteregs[1] & 0xffff, offy = (m_spriteregs[1] >> 16) & 0xffff;
+    const u8 zshift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
+    for (int cur = 0; cur < (0xc000 / 4) / 8;) {
+        const u32* s = &m_spriteram[cur * 8];
+        const int cy = s[2] & 0xf, cx = (s[2] >> 4) & 0xf;
+        const int next = !(s[2] & 0x100) ? cur + 1 : cur + (cx + 1) * (cy + 1);
+        const u32 zx = s[1] & 0xffff, zy = s[1] >> 16;
+        if (zx && zy && (s[0] || s[4])) {
+            const int x = sext((s16)((s[0] & 0xffff) + offx), 10), y = sext((s16)((s[0] >> 16) + offy), 10);
+            const s32 dx = zx << zshift, dy = zy << zshift;
+            const int w = (int)(((int64_t)(cx + 1) * 0x100000 + dx - 1) / dx);
+            const int h = (int)(((int64_t)(cy + 1) * 0x100000 + dy - 1) / dy);
+            fprintf(stderr, "[blk %u] #%4d x %4d..%4d y %4d..%4d group %d tile %08X\n", f, cur, x, x + w, y, y + h,
+                    (int)((s[4] >> 20) & 7), s[4]);
+        }
+        cur = next;
     }
 }
 

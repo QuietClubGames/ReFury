@@ -753,6 +753,21 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
             }
         }
     }
+    // Diagnostics: FATFURWA_MEMWATCH=a,b,ADDR prints, during frames a to b, each change of the 32-bit word at
+    // main-RAM address ADDR (hex), with how far into the frame and the function the game was in.
+    if (static const char* mw = getenv("FATFURWA_MEMWATCH"); mw) {
+        static uint32_t a = 0, b = 0, addr = 0, last = 0xDEADBEEFu;
+        static bool init = (sscanf(mw, "%u,%u,%x", &a, &b, &addr), addr &= 0x00FFFFFCu, true);
+        (void)init;
+        if (g_frame >= a && g_frame <= b) {
+            const uint32_t v = mem_r32(0x80000000u | addr);
+            if (v != last) {
+                fprintf(stderr, "[mem] frame %u +%.2f %08X = %08X (in %s)\n", g_frame,
+                        (double)(g_ticks - g_frame_start) / g_cfg.ticks_per_frame, 0x80000000u | addr, v, cur_func());
+                last = v;
+            }
+        }
+    }
     // Vblank start/end.
     if (g_ticks >= g_next_vblank) {
         g_next_vblank += g_cfg.ticks_per_frame;

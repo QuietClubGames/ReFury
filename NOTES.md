@@ -91,8 +91,8 @@ the other HNG64 games:
      while the owner was away").
    - `menu_art.cpp`: switched off. The select-screen pictures are sprites (section "checks while the
      owner was away"); the table of first tiles and sizes per fighter is still to find.
-   - ~~The menu's Widescreen page lists SamSho's pictures~~: cut down to what works. Widescreen itself:
-     health bars, and the right-edge patch in some arenas.
+   - ~~The menu's Widescreen page lists SamSho's pictures~~, ~~health bars~~, ~~the right-edge patch~~:
+     done (section "widescreen").
    - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
      (`video3d_arena`). Fatal Fury's floor is a tilemap, so widescreen will probably work like ReBuriki's
      (widen the tilemaps, move the HUD sprites) rather than ReSho 64's.
@@ -446,6 +446,48 @@ dark joint between the paving slabs. That is the arcade's own aliasing (it has n
 the software picture keeps it. The enhanced picture now averages a squeezed texture over the stretch the
 pixel covers (`hd3d.cpp`: up to 16 texels in a grid along the pixel's footprint, from the screen-space
 derivatives), so the joints show as the thin steady lines they are.
+
+## 2026-11-27: widescreen
+
+**Health bars at the edges.** `hud_shift_for` and `hud_on_screen` (`video.cpp`) still had SamSho 64's layout.
+`FATFURWA_SPRITES=<frame>` now also prints each sprite block as drawn (`[blk]`: x and y range on the 512-wide
+screen, group, tile word). This game's fight display is all priority group 1 (the credit counts group 0): TIME
+and INSERT COIN, the health bars (frames 36-244 and 284-492), portraits, names, 1P / CPU plates and round
+markers along the top (lines 28-120), the power gauges and CREDITS along the bottom (lines 372-438), the clock
+in the middle (228-292). Now everything in the top band moves out to its side except what lies wholly in the
+clock's zone (x 224-296), and the bottom band splits at the middle. The display counts as on screen when a block
+150 or more wide sits in the top band on each side of the middle (the bars' frames). Result: bars, portraits,
+names, markers and gauges at the screen edges, the clock in the middle, in every frame of a scripted match.
+
+**The patch at the right edge** (Cosmic Bowling: a grid over the right side, covering the power gauge) was
+tilemap layer 0 (`FATFURWA_HIDE_TM=1` removes it). `FATFURWA_TMINFO=<frame>` (new: where each layer reads its
+tilemap at the margins and the arcade's edges, lines 100/200/400) shows layer 0 is the screen layer (settings
+0860: no wrapping, 1024 wide, the arcade's 512 columns exactly its columns 0-511, not scrolled). The arcade
+never shows its columns 512-1023 and the game leaves junk there; the widescreen sides read 512-711. Now a layer
+pinned to the screen like that draws nothing in the sides (`tilemap_draw_roz_core_line`); a full-screen picture
+on it is widened like any other that stops at the screen edges. The other arena layers (0FD1, 0FD6, 17DB) wrap
+and scroll with the camera and reach the sides by themselves.
+
+**The intro went wide.** It uses the same perspective floor layer as a fight, so it counted as an arena: the
+3D filled the sides while the letterbox bars and the white flash stopped at the 4:3 edges (and the junk grid
+showed on the right). Its 3D is drawn in the letterbox window (clip rows 91-421 of 512) and fights use the
+whole one, so `wide_scene` (`hd3d.cpp`) now goes wide only with 3D drawn and all of it in the full window
+(the sepia flashback has no 3D at all). The half second that a fight's last frames without 3D stay wide is
+unchanged. Intro, title, attract demo (the DEMONSTRATION fights are wide) and win-rate screens checked.
+
+**Also fixed on the way:**
+- `prepare_wide_2d` (the full-screen picture check) drew each layer with the floor's registers only; with the
+  raster split the rows above it now use the interrupt's registers, as on screen.
+- The one-sided picture check skipped SamSho 64's scenery layers by their settings (0FFA, 0FFF, 0F55, 0F4D),
+  numbers that mean nothing here; now it skips layers that wrap (this game's arena scenery).
+
+**Widescreen page**: Health bars (Arcade position / Screen edges), Full-screen pictures (Arcade 4:3 /
+Stretched / Edges stretched: one row for all, as no kinds of this game's own were found; the K.O. and FIGHT
+banners are sprites and already reach across), Sides outside fights. **Menu help text** now breaks onto a
+second line when it's wider than the panel (several rows ran past the edge: Picture shape, Region, ...).
+
+Not checked: the other arenas in a real fight (only Cosmic Bowling, and the street in the attract demo), the
+Japanese BIOS's layout of the fight display, two players (the INSERT COIN side then shows player 2's display).
 
 ### Parked: the PlayStation version (SLUS-01001)
 

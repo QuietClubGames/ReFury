@@ -365,8 +365,14 @@ bool wide_scene(const HdLayers& L, const HdTri* tris, size_t ntri) {
     static const bool force = getenv("FATFURWA_WIDE_ALWAYS") != nullptr;
     if (force) return true;
     if (!L.arena) return false;
+    // 3D drawn in a smaller window isn't a full-screen scene. Fatal Fury's intro uses the same perspective floor
+    // layer as a fight (so it counts as an arena), but its 3D window is letterboxed (+-144 lines, clip rows
+    // 91-421 of 512) with the 2D layers drawing black bars over the 4:3 picture only: it stays 4:3. So do its
+    // scenes with no 3D at all (the sepia flashback is a 2D picture over that floor layer); a fight's last frames
+    // without 3D are held wide by the caller.
+    if (ntri == 0) return false;
     for (size_t i = 0; i < ntri; i++)
-        if (tris[i].clip_l > 0 || tris[i].clip_r < 512) return false;
+        if (tris[i].clip_l > 0 || tris[i].clip_r < 512 || tris[i].clip_t > 0 || tris[i].clip_b < 512) return false;
     return true;
 }
 

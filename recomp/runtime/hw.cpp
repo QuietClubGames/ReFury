@@ -734,6 +734,25 @@ void hw_boot(recomp_context* ctx) {
 }
 
 void hw_events(uint8_t* rdram, recomp_context* ctx) {
+    // Diagnostics: FATFURWA_PALWATCH=a,b prints, during frames a to b, every 256-colour bank of the palette that
+    // changes, with how far into the frame (0 = vblank start) and the function the game was in.
+    if (static const char* pw = getenv("FATFURWA_PALWATCH"); pw) {
+        static uint32_t a = 0, b = 0, last[16] = {};
+        static bool init = (sscanf(pw, "%u,%u", &a, &b), true);
+        (void)init;
+        if (g_frame >= a && g_frame <= b) {
+            const uint32_t* pal = hw_phys_words(0x20200000);
+            for (int bank = 0; bank < 16; bank++) {
+                uint32_t h = 2166136261u;
+                for (int i = 0; i < 256; i++) { h ^= pal[bank * 256 + i]; h *= 16777619u; }
+                if (h != last[bank]) {
+                    fprintf(stderr, "[pal] frame %u +%.2f bank %X changed (in %s)\n", g_frame,
+                            (double)(g_ticks - g_frame_start) / g_cfg.ticks_per_frame, bank, cur_func());
+                    last[bank] = h;
+                }
+            }
+        }
+    }
     // Vblank start/end.
     if (g_ticks >= g_next_vblank) {
         g_next_vblank += g_cfg.ticks_per_frame;

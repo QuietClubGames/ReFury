@@ -124,6 +124,8 @@ float4 ps(VO i) : SV_Target {
     float S0 = floor(Slo), S1 = max(S0, ceil(Shi) - 1.0), T0 = floor(Tlo), T1 = max(T0, ceil(Thi) - 1.0);
     float S = clamp(sC * 1024.0 + scrS, Slo, max(Slo, Shi - 0.001));
     float T = clamp(tC * 1024.0 + scrT, Tlo, max(Tlo, Thi - 0.001));
+    // how far the texture moves from this pixel to the next one across and down (in texels)
+    float2 dX = ddx(float2(tC, sC) * 1024.0), dY = ddy(float2(tC, sC) * 1024.0);
     uint sub = (pageSmall & 0xc000u) >> 14;
     float hoff = (float)((pageSmall & 0x3f80u) >> 7), voff = (float)(pageSmall & 0x7fu);
     float maskx = (float)(i.q.w & 0xffffu), masky = (float)(i.q.w >> 16);
@@ -134,6 +136,30 @@ float4 ps(VO i) : SV_Target {
         uint e = texel(page, bpp4, (int)T, (int)S);
         if (e == 0u) discard;                       // texel 0: nothing drawn, no depth write
         return premul(resolve(((palOffset + e) & 0x7ffu) | lightbits | (blend ? 0x800u : 0u)));
+    }
+    // A squeezed texture (a pixel covering several texels: a floor towards the horizon) is averaged over the
+    // stretch of texture the pixel covers, up to 16 texels in a grid along it. Reading one spot per pixel, a
+    // whole row of the screen could land on one row of texels, so the dark joints between the paving slabs
+    // behind Geese's feet in the intro came out as black lines across the floor, flickering as the camera
+    // moved. (The arcade has no filtering and shows the same; this is the enhanced picture only.)
+    float lx = length(dX), ly = length(dY);
+    if (max(lx, ly) > 1.5) {
+        int nx = (int)min(ceil(lx), 8.0), ny = (int)min(ceil(ly), 8.0);
+        if (nx * ny > 16) { if (nx >= ny) nx = max(1, 16 / ny); else ny = max(1, 16 / nx); }
+        float4 sum = 0;
+        for (int gy = 0; gy < ny; gy++)
+            for (int gx = 0; gx < nx; gx++) {
+                float2 p = float2(T, S) + ((gx + 0.5) / nx - 0.5) * dX + ((gy + 0.5) / ny - 0.5) * dY;
+                float tt = clamp(floor(p.x), T0, T1), ss = clamp(floor(p.y), S0, S1);
+                if (sub & 2u) { tt = fmod(fmod(tt, maskx) + maskx, maskx) + 8.0 * hoff; ss = fmod(fmod(ss, masky) + masky, masky) + 8.0 * voff; }
+                uint e = texel(page, bpp4, (int)tt, (int)ss);
+                if (e != 0u) {
+                    float4 c = resolve(((palOffset + e) & 0x7ffu) | lightbits | (blend ? 0x800u : 0u));
+                    if (c.a > 0) sum += float4(c.rgb, 1);
+                }
+            }
+        if (sum.w < 0.5 * nx * ny) discard;          // mostly see-through: nothing, as one texel 0 would be
+        return premul(float4(sum.rgb / sum.w, blend ? 0.5 : 1.0));
     }
     // Smooth textures: bilinear over the 4 nearest texels, each resolved through the palette,
     // with transparent texels weighted out. Keeps the same page/wrap rules per texel.

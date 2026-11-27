@@ -411,12 +411,41 @@ New diagnostics: `FATFURWA_HDTRI=a,b` draws only enhanced 3D triangles a to b-1 
 are 16 or fewer), which is how the panels were found by halving; `FATFURWA_3D_HOLES=1` paints magenta where
 the software 3D layer has nothing.
 
-Also seen while looking (not fixed, not checked against the real board):
-- At the cut from Geese and his men to his feet, the city flashes with wrong colours for 2-3 frames
-  (orange buildings, red shoes, black sky). It looks like the next scene being drawn before its palettes
-  are loaded.
-- Behind Geese's feet, the floor just below the skyline has rows of black pixels across it (shown rows
-  ~229 and ~238), in both pictures.
+## 2026-11-27: the flash at the cut to Geese's feet, and black lines on the floor
+
+**The flash.** At the cut from Geese and his men to his feet the city flashed for 2-3 frames in wrong
+colours (orange buildings, red shoes, blue floor). `FATFURWA_PALWATCH=2270,2290` (new: prints each palette
+bank that changes, how far into the frame and in which function) and `FATFURWA_LOGVID` show what the game
+does: it sends the new 3D scene during frame 2279; at the start of frames 2280, 2281 and 2282 it loads the
+scene's palette banks 1, 2 and 4, one a frame; and from frame 2281 it fades the picture in from black with
+the second fade register (tcram 0x1C = FFFFFF, 7F7F7F at 2285, 0 at 2286). Two things in the runtime broke it:
+1. **The 3D never faded.** Like MAME, the 3D palette only used the first fade register (0x18), and this game
+   does every fade to and from black with the second one (0x1C) and never uses 0x18 (checked over the
+   intro, title, select and a fight). So the 3D city, floor and shoes stayed lit, in the half-loaded
+   palettes, while the sky faded. (Every other fade in the game had the same fault: the 3D stayed lit.)
+   MAME's own notes say 0x1C "fades on fatfurwa before buildings in intro"; its line for that is commented
+   out. Now (`video.cpp` `set_single_palette_entry`) the 3D uses the register the first group of tilemap
+   layers is set to (tcram 0x14 bit 16, as in `tilemap_clut`), which is set throughout this game.
+2. **The 3D came a frame early.** The board has two 3D frame buffers (MAME: "framebuffer A0 / A1", and its
+   vblank handler is labelled "rising edge and buffer swap" though it only clears), so the 3D drawn during
+   a frame is shown from the next vblank. The runtime showed it straight away, as MAME does, so frame 2280
+   had the new scene before the fade began. Now `video_frame` keeps the 3D finished at the vblank
+   (`g_3d_shown`, and the enhanced picture's triangle snapshot) and shows it at the next one. The game's
+   timing at the cut (fade and palettes one frame after the 3D) is what this expects. Not settled: whether
+   the 2D floor and the 3D fighters were meant to line up with or without this delay (the floor scroll
+   comes through the raster split registers, which the quick log didn't catch); nothing looked off in a fight.
+
+Result: frames 2278-2280 Geese and his men, 2281-2284 black, the feet scene fades in at 2285-2286, in both
+pictures.
+
+**The black lines on the floor.** Behind Geese's feet, rows of the floor near the skyline were black across
+the whole width, and jumped as the camera moved. Not gaps (`FATFURWA_3D_HOLES` shows none): the floor texture
+is squeezed so much there that each screen row skips about 20 rows of texture (`FATFURWA_TEXPROBE=frame,x,row`,
+new: prints the texel drawn at a pixel on rows row-4 to row+4), so a whole row of the screen could land on a
+dark joint between the paving slabs. That is the arcade's own aliasing (it has no texture filtering) and
+the software picture keeps it. The enhanced picture now averages a squeezed texture over the stretch the
+pixel covers (`hd3d.cpp`: up to 16 texels in a grid along the pixel's footprint, from the screen-space
+derivatives), so the joints show as the thin steady lines they are.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

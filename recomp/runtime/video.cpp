@@ -146,12 +146,22 @@ void set_single_palette_entry(int entry, int r, int g, int b) {
     u32 m = m_tcram[0x14 / 4];
     set_palette_entry_with_faderegs(pal_fade0, entry, r, g, b, m_tcram[0x18 / 4], (m >> 10) & 3, (m >> 8) & 3, (m >> 6) & 3);
     set_palette_entry_with_faderegs(pal_fade1, entry, r, g, b, m_tcram[0x1c / 4], (m >> 4) & 3, (m >> 2) & 3, (m >> 0) & 3);
+    // DEVIATION FROM MAME. The 3D goes through the fade register the first group of tilemap layers is set to use
+    // (tcram 0x14 bit 16, see tilemap_clut), not always the first one (0x18) as in MAME. This game does every
+    // fade to and from black with the second one (0x1C; it never uses 0x18), and bit 16 is set throughout, so
+    // with MAME's choice its 3D never faded: at the cut to Geese's feet in the intro the 3D city, floor and
+    // shoes stayed lit, in the wrong colours of the palettes still loading, while the sky faded in from black.
+    // (MAME's own notes say 0x1C "fades on fatfurwa before buildings in intro"; its line for that is commented
+    // out.) NOTES.md, "the flash at the cut to Geese's feet".
+    const bool fade2_3d = (m_tcram[0x14 / 4] >> 16) & 1;
+    const u32 f3d = fade2_3d ? m_tcram[0x1c / 4] : m_tcram[0x18 / 4];
+    const int sh = fade2_3d ? 0 : 6;
     for (int intensity = 0; intensity < 0x10; intensity++) {
         int nr = r + (intensity << 2), ng = g + (intensity << 2), nb = b + (intensity << 2);
         if (nr > 255) nr = 255;
         if (ng > 255) ng = 255;
         if (nb > 255) nb = 255;
-        set_palette_entry_with_faderegs(pal_3d, intensity * 0x1000 + entry, nr, ng, nb, m_tcram[0x18 / 4], (m >> 10) & 3, (m >> 8) & 3, (m >> 6) & 3);
+        set_palette_entry_with_faderegs(pal_3d, intensity * 0x1000 + entry, nr, ng, nb, f3d, (m >> (sh + 4)) & 3, (m >> (sh + 2)) & 3, (m >> sh) & 3);
     }
 }
 
@@ -723,6 +733,10 @@ u32 m_fbscroll0() { return hw_phys_words(0x30000008)[0]; }
 // which then lines up exactly with the 2D black bars (lines 80-367); MAME's way left a 13-line strip at
 // the top of every shot with the background but no 3D (Geese's legs cut off above the shins). The game's
 // full-screen 3D window is +-224 lines too, i.e. all 448 lines. (NOTES.md, "intro letterbox".)
+//
+// The 3D shown is the frame finished at the previous vblank (g_3d_shown), not the one being drawn: see
+// video_swap_3d.
+static u16 g_3d_shown[512 * 512];
 void draw_3d_layer() {
     const u16 palbase = ((m_tcram[0x4c / 4] >> 16) & 1) ? 0x800 : 0x000;
     const int ysize = g_visarea.max_y - g_visarea.min_y;
@@ -736,11 +750,11 @@ void draw_3d_layer() {
     for (int y = g_visarea.min_y; y <= g_visarea.max_y; y++) {
         const int realy = y * 512 / VIDEO_H;
         if (holes) {
-            const u16* s = &g_color_buffer_3d[(realy & 0x1ff) * 512];
+            const u16* s = &g_3d_shown[(realy & 0x1ff) * 512];
             for (int x = g_visarea.min_x; x <= g_visarea.max_x; x++)
                 if (!(s[((g_visarea.min_x + x) + xscroll) & 0x1ff] & 0x07ff)) g_bitmap[y * VIDEO_W + x] = 0xFF00FF;
         }
-        const u16* src = &g_color_buffer_3d[(realy & 0x1ff) * 512];
+        const u16* src = &g_3d_shown[(realy & 0x1ff) * 512];
         u32* dst = &g_bitmap[y * VIDEO_W + g_visarea.min_x];
         for (int x = g_visarea.min_x; x <= g_visarea.max_x; x++, dst++) {
             const u16 srcpix = src[((g_visarea.min_x + x) + xscroll) & 0x1ff];
@@ -1587,10 +1601,6 @@ extern "C" void video_frame(void) {
             t_total = 0; tris_total = 0;
         }
     }
-    if (hd) video3d_hd_snapshot();
-    // MAME screen_vblank: at the start of vblank, clear the 3D buffers if tcram 0x50 bit 16 is set.
-    if ((m_tcram[0x50 / 4] >> 16) & 1) video3d_clear();
-
     const uint32_t frame = hw_frame_number();
     bool dump = g_video_cfg.dump_dir && ((g_video_cfg.dump_every && frame % g_video_cfg.dump_every == 0) ||
         std::find(g_video_cfg.dump_frames.begin(), g_video_cfg.dump_frames.end(), frame) != g_video_cfg.dump_frames.end());
@@ -1602,4 +1612,16 @@ extern "C" void video_frame(void) {
 
     // Show it (paced to ~59.43 Hz). While the pause menu is open this doesn't return, so the game stops.
     if (!g_video_cfg.headless) fe_present_frame(g_bitmap + PICTURE_TOP * VIDEO_W, VIDEO_W, PICTURE_H);   // the rows shown (product.h)
+
+    // DEVIATION FROM MAME: the 3D buffers swap here. The board has two 3D frame buffers (MAME's memory map:
+    // "framebuffer A0 / A1"; its vblank handler is labelled "rising edge and buffer swap" but only clears).
+    // The 3D drawn during a frame is shown from the next vblank, so the picture just shown used the 3D
+    // finished at the previous vblank, and what was drawn this frame is shown next. The game is timed for
+    // that: at the cut to Geese's feet in the intro it sends the new 3D scene one frame before it starts the
+    // fade from black and loads the scene's first palette bank, and with the 3D shown straight away (MAME)
+    // the new scene flashed on screen for a frame in the old palettes. NOTES.md, "the flash at the cut".
+    memcpy(g_3d_shown, g_color_buffer_3d, sizeof g_3d_shown);
+    if (hd) video3d_hd_snapshot();
+    // MAME screen_vblank: at the start of vblank, clear the 3D buffers if tcram 0x50 bit 16 is set.
+    if ((m_tcram[0x50 / 4] >> 16) & 1) video3d_clear();
 }

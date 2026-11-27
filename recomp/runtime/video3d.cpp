@@ -203,6 +203,12 @@ void render_texture_scanline(s32 scanline, s32 startx, s32 stopx, const float* s
                 paletteEntry = textureOffset[si * 512 + (ti >> 1)];
                 paletteEntry = (ti & 1) ? ((paletteEntry >> 4) & 0x0f) : (paletteEntry & 0x0f);
             } else paletteEntry = textureOffset[si * 1024 + ti];
+            if (static const char* pe = getenv("FATFURWA_TEXPROBE"); pe) {   // diagnostics: frame,x,row -> texel
+                static int pf = -1, px = 0, py = 0; static bool i = (sscanf(pe, "%d,%d,%d", &pf, &px, &py), true); (void)i;
+                if ((int)hw_frame_number() - pf >= 0 && (int)hw_frame_number() - pf < 2 && scanline >= py - 4 && scanline <= py + 4 && (x & 511) == px)
+                    fprintf(stderr, "[texprobe] frame %u x %d row %d: page %d texel %d,%d (sub %d, S %.2f T %.2f) entry %d pal %X light %.1f z %.5f\n",
+                            hw_frame_number(), px, scanline, rd.texIndex, ti, si, textPageSub, textureS, textureT, paletteEntry, rd.palOffset, rCorrect, z);
+            }
             if (paletteEntry != 0) {
                 const u8 lightval = (u8)(rCorrect / 16.0f);
                 u16 color = ((rd.palOffset + paletteEntry) & 0x7ff) | (lightval << 12);

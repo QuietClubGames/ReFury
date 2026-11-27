@@ -52,6 +52,7 @@ struct GpuVert {
     float x, y, z, w;          // buffer px, depth, clip w
     float s, t, light, pad;
     uint32_t p0, p1, p2, p3;   // packed per-triangle parameters (see shader)
+    float s_lo, s_hi, t_lo, t_hi;   // the triangle's texture coordinates span (its corners' lowest and highest)
 };
 
 struct Consts {
@@ -66,8 +67,14 @@ const char* kShader3D = R"(
 Texture2DArray<uint> rom : register(t0);
 Texture2D<float4> pal : register(t1);
 cbuffer C : register(b0) { float out_w, out_h, xscroll, enable3d; uint palbase, smooth_tex, smooth_2d; float wide; float lay_m, lay_w, pic_y0, pic_ys; };
-struct VI { float4 p : POS; float4 a : ATTR; uint4 q : PARAMS; };
-struct VO { float4 pos : SV_Position; float3 a : ATTR; nointerpolation uint4 q : PARAMS; };
+struct VI { float4 p : POS; float4 a : ATTR; uint4 q : PARAMS; float4 b : BOUNDS; };
+// Texture reads stay inside the triangle's own part of the texture page. With anti-aliasing a pixel on a
+// polygon's edge is shaded once, at its centre or at the centroid of the samples it covers, and that point
+// can lie just outside the polygon (or rounding puts it there), so the texture was read a texel past the
+// polygon's own picture. Where a texture starts right at another one (the city skyline panels in the intro's
+// SNK shot) that drew a flickering line of the neighbour's colours along the edge. The arcade's renderer
+// only shades points inside the polygon, so it never does this. b: s low, s high, t low, t high.
+struct VO { float4 pos : SV_Position; centroid float3 a : ATTR; nointerpolation uint4 q : PARAMS; nointerpolation float4 b : BOUNDS; };
 VO vs(VI i) {
     VO o;
     float w = i.p.w;
@@ -75,6 +82,7 @@ VO vs(VI i) {
     o.pos = float4(nx * w, ny * w, i.p.z * w, w);
     o.a = i.a.xyz;
     o.q = i.q;
+    o.b = i.b;
     return o;
 }
 // q.x: palOffset(16) | colorIndex<<16     q.y: texPageSmall(16) | texIndex<<16 | flags<<24 (1 flat, 2 4bpp, 4 blend)
@@ -109,8 +117,13 @@ float4 ps(VO i) : SV_Target {
     float sC = i.a.x, tC = i.a.y, rC = i.a.z;
     uint page = (i.q.y >> 16) & 15u, pageSmall = i.q.y & 0xffffu;
     bool bpp4 = (flags & 2u) != 0u, blend = (flags & 4u) != 0u;
-    float S = sC * 1024.0 + (float)(((i.q.z >> 16) & 0x3fffu) >> 5);
-    float T = tC * 1024.0 + (float)((i.q.z & 0x3fffu) >> 5);
+    float scrS = (float)(((i.q.z >> 16) & 0x3fffu) >> 5), scrT = (float)((i.q.z & 0x3fffu) >> 5);
+    // the triangle's own texels (see BOUNDS above): coordinates lo..hi, whole texels first..last
+    float Slo = i.b.x * 1024.0 + scrS, Shi = max(Slo, i.b.y * 1024.0 + scrS);
+    float Tlo = i.b.z * 1024.0 + scrT, Thi = max(Tlo, i.b.w * 1024.0 + scrT);
+    float S0 = floor(Slo), S1 = max(S0, ceil(Shi) - 1.0), T0 = floor(Tlo), T1 = max(T0, ceil(Thi) - 1.0);
+    float S = clamp(sC * 1024.0 + scrS, Slo, max(Slo, Shi - 0.001));
+    float T = clamp(tC * 1024.0 + scrT, Tlo, max(Tlo, Thi - 0.001));
     uint sub = (pageSmall & 0xc000u) >> 14;
     float hoff = (float)((pageSmall & 0x3f80u) >> 7), voff = (float)(pageSmall & 0x7fu);
     float maskx = (float)(i.q.w & 0xffffu), masky = (float)(i.q.w >> 16);
@@ -129,7 +142,7 @@ float4 ps(VO i) : SV_Target {
     float wT = fT - bT, wS = fS - bS;
     float4 acc = 0; float cov = 0;
     [unroll] for (int k = 0; k < 4; k++) {
-        float tt = bT + (k & 1), ss = bS + (k >> 1);
+        float tt = clamp(bT + (k & 1), T0, T1), ss = clamp(bS + (k >> 1), S0, S1);
         if (sub & 2u) { tt = fmod(fmod(tt, maskx) + maskx, maskx) + 8.0 * hoff; ss = fmod(fmod(ss, masky) + masky, masky) + 8.0 * voff; }
         float wk = ((k & 1) ? wT : 1.0 - wT) * ((k >> 1) ? wS : 1.0 - wS);
         uint e = texel(page, bpp4, (int)tt, (int)ss);
@@ -269,8 +282,9 @@ bool init_once() {
         {"POS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"ATTR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"PARAMS", 0, DXGI_FORMAT_R32G32B32A32_UINT, 0, 32, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"BOUNDS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 48, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
-    if (FAILED(g_dev->CreateInputLayout(il, 3, b->GetBufferPointer(), b->GetBufferSize(), &g_il3d))) return false;
+    if (FAILED(g_dev->CreateInputLayout(il, 4,b->GetBufferPointer(), b->GetBufferSize(), &g_il3d))) return false;
     release(b);
     b = compile(kShader3D, "ps", "ps_5_0");
     if (!b || FAILED(g_dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &g_ps3d))) return false;
@@ -438,11 +452,13 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
             const uint32_t p1 = t.texPageSmall | ((uint32_t)(t.texIndex & 15) << 16) | (flags << 24);
             const uint32_t p2 = t.texscrollx | ((uint32_t)t.texscrolly << 16);
             const uint32_t p3 = t.tex_mask_x | ((uint32_t)t.tex_mask_y << 16);
+            const float s_lo = std::min({t.v[0].s, t.v[1].s, t.v[2].s}), s_hi = std::max({t.v[0].s, t.v[1].s, t.v[2].s});
+            const float t_lo = std::min({t.v[0].t, t.v[1].t, t.v[2].t}), t_hi = std::max({t.v[0].t, t.v[1].t, t.v[2].t});
             for (int k = 0; k < 3; k++) {
                 const HdVert& v = t.v[k];
                 // Flat polygons interpolate z linearly in screen space (MAME): use w = 1.
                 const float w = t.flat ? 1.0f : (v.w > 1e-6f ? v.w : 1e-6f);
-                verts[i * 3 + k] = {v.x, v.y, v.z, w, v.s, v.t, v.light, 0, p0, p1, p2, p3};
+                verts[i * 3 + k] = {v.x, v.y, v.z, w, v.s, v.t, v.light, 0, p0, p1, p2, p3, s_lo, s_hi, t_lo, t_hi};
             }
         }
         const size_t bytes = verts.size() * sizeof(GpuVert);
@@ -474,6 +490,18 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
         // Draw in order, one call per run of triangles sharing a clip rectangle.
         // buffer x 256 is the middle of the target; 512 buffer pixels span rw / wide
         const float sx = rw / (512.0f * wide), sy = rh / 512.0f, x0 = rw * 0.5f - 256.0f * sx;
+        // diagnostics: FATFURWA_HDTRI=a,b draws only triangles a to b-1 (and prints how many there are)
+        size_t dbg_a = 0, dbg_b = ntri;
+        if (const char* e = getenv("FATFURWA_HDTRI")) {
+            sscanf(e, "%zu,%zu", &dbg_a, &dbg_b);
+            fprintf(stderr, "[hdtri] %zu triangles\n", ntri);
+            for (size_t i = dbg_a; i < dbg_b && i < ntri && dbg_b - dbg_a <= 16; i++) {   // a few: print them
+                const HdTri& t = tris[i];
+                fprintf(stderr, "[hdtri] %zu flat %d tex %d page %04X pal %X ci %X blend %d clip %d,%d-%d,%d:", i, t.flat, t.texIndex, t.texPageSmall, t.palOffset, t.colorIndex, t.blend, t.clip_l, t.clip_t, t.clip_r, t.clip_b);
+                for (int k = 0; k < 3; k++) fprintf(stderr, " (%.2f,%.3f z%.5f w%.4f st %.4f,%.4f)", t.v[k].x, t.v[k].y, t.v[k].z, t.v[k].w, t.v[k].s, t.v[k].t);
+                fprintf(stderr, "\n");
+            }
+        }
         size_t start = 0;
         while (start < ntri) {
             size_t end = start + 1;
@@ -483,7 +511,8 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
             D3D11_RECT r = {(LONG)(x0 + a.clip_l * sx), (LONG)(a.clip_t * sy), (LONG)(x0 + (a.clip_r + 1) * sx), (LONG)((a.clip_b + 1) * sy)};
             if (a.clip_l <= 0 && a.clip_r >= 512) { r.left = 0; r.right = rw; }   // full-screen view: the whole width
             g_ctx->RSSetScissorRects(1, &r);
-            g_ctx->Draw((UINT)((end - start) * 3), (UINT)(start * 3));
+            const size_t s0 = std::max(start, dbg_a), s1 = std::min(end, dbg_b);
+            if (s1 > s0) g_ctx->Draw((UINT)((s1 - s0) * 3), (UINT)(s0 * 3));
             start = end;
         }
         ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};

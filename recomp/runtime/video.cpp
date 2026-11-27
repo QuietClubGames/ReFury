@@ -730,8 +730,16 @@ void draw_3d_layer() {
     int xscroll = (m_fbscroll0() >> 21);
     if (xscroll & 0x400) xscroll -= 0x800;
     xscroll += 256;
+    // Diagnostics: FATFURWA_3D_HOLES=1 paints magenta wherever the 3D layer has nothing (gaps between polygons,
+    // see-through texels), to tell those from dark texels.
+    static const bool holes = getenv("FATFURWA_3D_HOLES") != nullptr;
     for (int y = g_visarea.min_y; y <= g_visarea.max_y; y++) {
         const int realy = y * 512 / VIDEO_H;
+        if (holes) {
+            const u16* s = &g_color_buffer_3d[(realy & 0x1ff) * 512];
+            for (int x = g_visarea.min_x; x <= g_visarea.max_x; x++)
+                if (!(s[((g_visarea.min_x + x) + xscroll) & 0x1ff] & 0x07ff)) g_bitmap[y * VIDEO_W + x] = 0xFF00FF;
+        }
         const u16* src = &g_color_buffer_3d[(realy & 0x1ff) * 512];
         u32* dst = &g_bitmap[y * VIDEO_W + g_visarea.min_x];
         for (int x = g_visarea.min_x; x <= g_visarea.max_x; x++, dst++) {

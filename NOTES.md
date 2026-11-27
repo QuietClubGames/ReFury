@@ -387,8 +387,36 @@ fight (Terry against Toji Sakata), in both the software and the enhanced picture
 it was, and things higher up sit up to 16 lines higher and are 4% taller. Nothing looked wrong; worth a
 look against footage of the real board.
 
-The owner also mentioned a small flickering line in the intro. Not found in the saved frames; most likely
-it was the hard edge of that same cut-off strip (on the helicopter and helipad shots). To check by eye.
+## 2026-11-27: flickering line in the sky (enhanced picture only)
+
+The owner saw a horizontal line of flickering orange, white and other colours across the sky in the city
+shot with the SNK logo. It is only in the enhanced (Direct3D) picture, so the frame dumps (software
+picture) never showed it; window screenshots (`--shot-every`) did, at shown row ~201.
+
+**Cause.** The city skyline in that shot is 3D: tall textured panels (triangles 236-240 of 1139 at frame
+999) whose texture starts exactly at s = 696/1024, right under another picture in the texture page. The
+enhanced renderer draws with 4x anti-aliasing, and a pixel on a polygon's edge is shaded once at its
+centre, which can lie just outside the polygon. There the texture coordinate came out a hair under 696,
+so texel row 695 (the neighbour's colours) was drawn along the panels' top edge. Smoothing textures
+wasn't the cause (it showed with smoothing off too). The software renderer shades only row centres
+inside the polygon, so it never does this.
+
+**Fix** (`hd3d.cpp`): the texture coordinates are interpolated at the centroid of the covered samples,
+which cleared most frames. Rounding still put a few just outside, so each triangle also carries the span
+of its corners' texture coordinates (`BOUNDS`) and every texture read, smoothed or not, is kept inside
+it. Checked: no line in any of 176 window screenshots of the shot (every third frame), and the intro,
+title, how to play, select and a fight look as before.
+
+New diagnostics: `FATFURWA_HDTRI=a,b` draws only enhanced 3D triangles a to b-1 (and prints them when there
+are 16 or fewer), which is how the panels were found by halving; `FATFURWA_3D_HOLES=1` paints magenta where
+the software 3D layer has nothing.
+
+Also seen while looking (not fixed, not checked against the real board):
+- At the cut from Geese and his men to his feet, the city flashes with wrong colours for 2-3 frames
+  (orange buildings, red shoes, black sky). It looks like the next scene being drawn before its palettes
+  are loaded.
+- Behind Geese's feet, the floor just below the skyline has rows of black pixels across it (shown rows
+  ~229 and ~238), in both pictures.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

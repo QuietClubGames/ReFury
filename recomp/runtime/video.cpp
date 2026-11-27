@@ -1552,9 +1552,10 @@ void dump_sprites() {
     const uint32_t f = hw_frame_number();
     if (std::find(frames.begin(), frames.end(), f) == frames.end()) return;
     fprintf(stderr, "[spr %u] regs %08X %08X %08X tc4C %08X\n", f, m_spriteregs[0], m_spriteregs[1], m_spriteregs[2], m_tcram[0x4c / 4]);
-    // palette bank 4 (0x400-0x4FF), as raw palette RAM words
-    fprintf(stderr, "[pal %u]", f);
-    for (int i = 0x400; i < 0x500; i++) fprintf(stderr, " %08X", m_paletteram[i]);
+    // one palette bank (FATFURWA_PALBANK, default 4), as raw palette RAM words
+    static const int bank = getenv("FATFURWA_PALBANK") ? (int)strtol(getenv("FATFURWA_PALBANK"), nullptr, 16) & 0xF : 4;
+    fprintf(stderr, "[pal %u bank %X]", f, bank);
+    for (int i = bank * 0x100; i < bank * 0x100 + 0x100; i++) fprintf(stderr, " %08X", m_paletteram[i]);
     fprintf(stderr, "\n");
     for (int i = 0; i < (0xc000 / 4) / 8; i++) {
         const u32* s = &m_spriteram[i * 8];

@@ -1,14 +1,15 @@
 // Menu art: the fighters' illustrations from the game's character select screen, built at start-up from the
 // player's own sprite ROMs. Only the recipe is stored here (where the game's own table is), never any artwork.
 //
-// How they were found (2026-11-12): FATFURWA_SPRITES=<frame> on the select screen shows each big illustration
-// as chained sprite blocks of sequential 16x16 tiles, 256 colours, e.g. Haohmaru 16 x 19 tiles from tile
-// 0x180E8 with palette bank 0x0B. Those numbers come from a table in the program ROM at 0x3C47E8: 22 entries
-// of 8 bytes, { 02, 05, columns - 1, rows - 1, tile (32 bits) }, two per fighter (the Shura and the Rasetsu
-// version), fighter by fighter in the select screen's own order. Each fighter's 256 colours are at program
-// ROM 0xF84C00 + fighter * 0x400 (found by looking the select screen's palette up in the ROM).
-// The table is read from the player's ROM at start-up and checked, so nothing here depends on the tile
-// numbers themselves.
+// How they were found (2026-11-27, NOTES.md "menu art"): on the select screen each fighter's half-body picture
+// is two big sprite blocks of sequential 16x16 tiles, 256 colours (three fighters have a small third piece). The
+// game draws each block from a 16-byte frame record { tile, rows - 1, columns - 1, anchor y, anchor x, 2, 0,
+// picture } that it unpacks into RAM at 0x80168AD0 (the records are not stored plainly in the program ROM, so
+// the numbers are written out below); the sprite's tile is the record's plus 0x8000. A block sits at
+// (anchor x - its anchor x, anchor y - its anchor y): the second block's anchor is 160 lines under the first's,
+// the third pieces' are where the select screen puts them. Each fighter's 256 colours are at program ROM
+// 0xF46A18 + (picture - 6) * 0x400 (found by looking the select screen's palette bank up in the ROM).
+// At start-up the numbers are checked against the player's ROMs (palettes, and tiles that aren't blank).
 #include "menu_art.h"
 #include "hw.h"
 #include "video.h"
@@ -20,15 +21,32 @@
 
 namespace {
 
-constexpr uint32_t kTableCartOffset = 0x3C47E8;     // 22 x { 02 05 cols-1 rows-1, tile }
-constexpr uint32_t kPaletteCartOffset = 0xF84C00;   // 11 x 256 colours, one set per fighter
-constexpr int kFighters = 11, kPictures = kFighters * 2;
+constexpr uint32_t kPaletteCartOffset = 0xF46A18;   // 256 colours per picture, 0x400 apart, from picture 6
 
-// The select screen's order (picture = fighter * 2 + version). The names are the game's own (its list at
-// program ROM 0x1DDC90), matched to the pictures by eye.
-const char* const kFighterNames[kFighters] = {
-    "Haohmaru", "Nakoruru", "Rimururu", "Galford", "Hanzo", "Ukyo", "Genjuro", "Kazuki", "Sogetsu", "Shiki", "Hanma",
+// One block of a picture: the record's tile (without the 0x8000), size, its anchor, and where its anchor lies
+// from the first block's (the select screen draws the fighter facing left on player 1's side: these are for
+// the other side, as the art is drawn).
+struct Piece { uint16_t tile; uint8_t rows, cols, ay, ax; int16_t dx, dy; };
+struct Picture { const char* name; uint8_t id; Piece p[3]; int n; };
+const Picture kPictures[] = {
+    {"Terry Bogard", 0x06, {{0x072A, 8, 16, 0x30, 0x80, 0, 0}, {0x082A, 10, 16, 0x50, 0x80, 0, 160}}, 2},
+    {"Andy Bogard", 0x07, {{0x096A, 8, 13, 0x30, 0x60, 0, 0}, {0x0A3A, 10, 14, 0x50, 0x70, 0, 160}}, 2},
+    {"Joe Higashi", 0x08, {{0x0B52, 10, 15, 0x50, 0x70, 0, 0}, {0x0C7E, 10, 16, 0x50, 0x80, 0, 160},
+                           {0x0DBE, 4, 1, 0x20, 0x08, -136, 144}}, 3},
+    {"Mai Shiranui", 0x09, {{0x0DC6, 9, 11, 0x40, 0x60, 0, 0}, {0x0E8C, 10, 11, 0x50, 0x60, 0, 160}}, 2},
+    {"Geese Howard", 0x0A, {{0x0F68, 9, 15, 0x40, 0x70, 0, 0}, {0x1076, 10, 16, 0x50, 0x80, 0, 160},
+                            {0x11B6, 3, 1, 0x18, 0x08, -136, 136}}, 3},
+    {"Kim Kaphwan", 0x0B, {{0x11BC, 8, 13, 0x30, 0x60, 0, 0}, {0x128C, 10, 14, 0x50, 0x70, 0, 160}}, 2},
+    {"Billy Kane", 0x0C, {{0x13A4, 10, 14, 0x50, 0x60, 0, 0}, {0x14BC, 10, 16, 0x50, 0x80, 0, 160},
+                          {0x15FC, 1, 10, 0x08, 0x50, -32, 248}}, 3},
+    {"Ryuji Yamazaki", 0x0D, {{0x1610, 10, 12, 0x50, 0x40, 0, 0}, {0x1700, 10, 16, 0x50, 0x80, 0, 160}}, 2},
+    {"Raiden", 0x0E, {{0x1840, 10, 16, 0x50, 0x80, 0, 0}, {0x1980, 9, 16, 0x50, 0x80, 0, 160}}, 2},
+    {"Toji Sakata", 0x0F, {{0x1AA0, 7, 12, 0x20, 0x50, 0, 0}, {0x1B48, 10, 16, 0x50, 0x80, 0, 160}}, 2},
+    // Picture 0x10 is Li Xiangfei, the hidden fighter (blocks 0x1C88 7 x 10 rows/columns, anchor 20/20, and 0x1D14
+    // 10 x 14, anchor 50/80; it builds fine). Left out while unlocking her is undecided (NOTES.md to-do list).
+    {"Tsugumi Sendo", 0x11, {{0x1E2C, 7, 14, 0x20, 0x70, 0, 0}, {0x1EF0, 10, 15, 0x50, 0x80, 0, 160}}, 2},
 };
+constexpr int kCount = (int)(sizeof kPictures / sizeof kPictures[0]);
 
 std::vector<MenuArt> g_art;
 
@@ -73,53 +91,48 @@ void tone_for_menu(MenuArt& a) {
     }
 }
 
-// One picture, from the game's own table. False if the table isn't what this was written for.
-bool build(int picture, MenuArt& a) {
-    const uint32_t head = hw_cart_read32(kTableCartOffset + picture * 8);
-    const uint32_t tile = hw_cart_read32(kTableCartOffset + picture * 8 + 4);
-    const int cols = (int)((head >> 8) & 0xFF) + 1, rows = (int)(head & 0xFF) + 1;
-    if ((head >> 16) != 0x0205 || cols > 32 || rows > 32 || tile >= 0x80000) return false;
+// One picture. False if the player's ROMs don't look the way this was written for.
+bool build(const Picture& pic, MenuArt& a) {
     uint32_t pal[256];
-    for (int i = 0; i < 256; i++) pal[i] = hw_cart_read32(kPaletteCartOffset + (uint32_t)(picture / 2) * 0x400 + i * 4);
-
-    // A sprite block is at most 16 x 16 tiles, so the game draws a picture as blocks, each a run of
-    // sequential tiles: 16 rows at a time, and within those rows 16 columns at a time.
-    SpritePiece pieces[8];
-    int n = 0;
-    uint32_t next = tile;
-    for (int y = 0; y < rows; y += 16)
-        for (int x = 0; x < cols; x += 16) {
-            const int w = std::min(16, cols - x), h = std::min(16, rows - y);
-            pieces[n++] = {next, x * 16, y * 16, w, h};
-            next += (uint32_t)(w * h * 2);
-        }
-    char name[64];
-    snprintf(name, sizeof name, "%s (%s)", kFighterNames[picture / 2], picture & 1 ? "Rasetsu" : "Shura");
-    a.name = name;
-    if (!video_build_sprite_picture(pieces, n, pal, a.pixels, a.w, a.h)) return false;
+    int lit = 0;
+    for (int i = 0; i < 256; i++) {
+        pal[i] = hw_cart_read32(kPaletteCartOffset + (uint32_t)(pic.id - 6) * 0x400 + i * 4);
+        if (pal[i] >> 24) return false;                   // 0x00RRGGBB, as the game loads them
+        lit += (pal[i] & 0xFFFFFF) != 0;
+    }
+    if (pal[0] != 0 || lit < 64) return false;
+    SpritePiece pieces[3];
+    for (int i = 0; i < pic.n; i++) {
+        const Piece& q = pic.p[i];
+        pieces[i] = {0x8000u | q.tile, q.dx - q.ax, q.dy - q.ay, q.cols, q.rows};
+    }
+    a.name = pic.name;
+    if (!video_build_sprite_picture(pieces, pic.n, pal, a.pixels, a.w, a.h)) return false;
+    // every block has to have something in it (a wrong tile number lands on blank or unrelated tiles)
+    for (int i = 0; i < pic.n; i++) {
+        int minx = 0, miny = 0;
+        for (int j = 0; j < pic.n; j++) { minx = std::min(minx, pieces[j].x); miny = std::min(miny, pieces[j].y); }
+        size_t opaque = 0;
+        for (int y = 0; y < pieces[i].rows * 16; y++)
+            for (int x = 0; x < pieces[i].cols * 16; x++)
+                opaque += a.pixels[(size_t)(pieces[i].y - miny + y) * a.w + (pieces[i].x - minx + x)] >> 24 != 0;
+        if (opaque * 8 < (size_t)pieces[i].rows * pieces[i].cols * 256 / 4) return false;   // under 1/32 drawn
+    }
     trim(a);
     return a.w > 0 && a.h > 0;
 }
 
 } // namespace
 
-// Fatal Fury: Wild Ambition: not found yet. Its select screen's half-body pictures are sprites too (two
-// 256-colour blocks of sequential tiles per fighter, lying one after another in the sprite ROM), but the
-// game's table of first tiles and block sizes hasn't been found, so the recipe below (SamSho 64's table and
-// palettes) doesn't apply. Until it is found the menu shows no picture (a menu_art.png next to the exe is
-// still used). NOTES.md, "checks while the owner was away".
-constexpr bool kRecipeKnown = false;
-
 void menu_art_build(void) {
     g_art.clear();
-    if (!kRecipeKnown) { fprintf(stderr, "[menu art] none yet for this game\n"); return; }
-    const char* dump = getenv("FATFURWA_DUMP_ART");        // diagnostics: save all 22 as .bmp, in full colour
-    for (int i = 0; i < kPictures; i++) {
+    const char* dump = getenv("FATFURWA_DUMP_ART");        // diagnostics: save them all as .bmp, in full colour
+    for (int i = 0; i < kCount; i++) {
         MenuArt a;
-        if (!build(i, a)) { fprintf(stderr, "[menu art] picture %d: the table entry is not as expected\n", i); continue; }
+        if (!build(kPictures[i], a)) { fprintf(stderr, "[menu art] %s: not as expected in these ROMs\n", kPictures[i].name); continue; }
         if (dump) {
             char name[64];
-            snprintf(name, sizeof(name), "/picture_%02d.bmp", i);
+            snprintf(name, sizeof(name), "/picture_%02X.bmp", kPictures[i].id);
             save_bmp(a, std::string(dump) + name);
         }
         tone_for_menu(a);

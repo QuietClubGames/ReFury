@@ -89,8 +89,7 @@ the other HNG64 games:
    - ~~`hw.cpp` game-option table~~, ~~first-boot violence default~~, ~~`netplay.cpp` `WAIT_SP`~~,
      ~~controls~~, ~~`hw.cpp` leftovers~~: done (sections "arcade options, controls..." and "checks
      while the owner was away").
-   - `menu_art.cpp`: switched off. The select-screen pictures are sprites (section "checks while the
-     owner was away"); the table of first tiles and sizes per fighter is still to find.
+   - ~~`menu_art.cpp`~~: done (section "menu art").
    - ~~The menu's Widescreen page lists SamSho's pictures~~, ~~health bars~~, ~~the right-edge patch~~:
      done (section "widescreen").
    - `video3d.cpp`: the off-centre projection window, and fight detection by camera window
@@ -358,7 +357,7 @@ picture as two 256-colour blocks of sequential tiles, plus smaller ones on top:
 - Smaller blocks drawn over them at the same time (0x0210BE3C / 0x0010C0C4, sizes 77/89 and 57/59) are
   probably the lower half or the arms.
 - The 3D list on that screen is only the spinning globe.
-Not found yet: the table giving each fighter's first tile and block sizes. The tile numbers are not in the
+(Found since: section "menu art".) Not found yet: the table giving each fighter's first tile and block sizes. The tile numbers are not in the
 program ROM as 32-bit words, 16-bit words, halved or counted from 0x8000, and the size codes (F7 F9 C7 D9)
 aren't stored as a run at any stride up to 32. The RAM copies at 0x800E66E0/0x800E86E0/0x800EA6E0 are the
 game's three sprite list buffers; 0x800D8740 is just a counting table. Next step: find the code that
@@ -488,6 +487,33 @@ second line when it's wider than the panel (several rows ran past the edge: Pict
 
 Not checked: the other arenas in a real fight (only Cosmic Bowling, and the street in the attract demo), the
 Japanese BIOS's layout of the fight display, two players (the INSERT COIN side then shows player 2's display).
+
+## 2026-11-27: menu art (the select screen's fighter pictures)
+
+The pause menu now shows the fighters' half-body pictures from the select screen, built from the player's own
+sprite ROMs at start-up like ReSho 64's (`menu_art.cpp`; `FATFURWA_DUMP_ART=<folder>` saves them as .bmp).
+
+How they were found:
+- `FATFURWA_MEMWATCH=a,b,ADDR` (new, `hw.cpp`: each change of a 32-bit RAM word during frames a-b, with the
+  function) on the sprite list's tile word, then a temporary trace of every write of the tile number (not
+  kept: it has to go into the memory writes of the translated code), showed `func_8006C2C4` building the
+  sprite entry from a 16-byte **frame record**: { tile, rows - 1, columns - 1, anchor y, anchor x, 2, 0,
+  picture }. The sprite's x is the object's x minus the anchor x (y likewise), and its tile is the record's
+  plus 0x8000 (set when 0x800E3F02 is 0).
+- The records for the select screen are in RAM at 0x80168AD0 (pictures 5-0x12; 6-0x11 are the fighters).
+  They are not in the program ROM as they stand (searched in every byte order), so the game unpacks them; the
+  numbers are written out in `menu_art.cpp` and checked against the ROMs at start-up.
+- Where the blocks go: walking the select cursor over every fighter (`p1right`; the bottom row is reached
+  with right + down, as it sits offset) and logging the blocks (`FATFURWA_SPRITES`, `[blk]` lines) shows that
+  each fighter's two big blocks share one anchor, 160 lines apart, and the three small third pieces (Joe's
+  headband, Geese's sleeve, Billy's staff) sit at a fixed place from it.
+- Colours: `FATFURWA_PALBANK=<hex>` (new) picks the palette bank `FATFURWA_SPRITES` prints; bank 8 on the
+  select screen holds the fighter under the cursor, found in the program ROM at **0xF46A18 + (picture - 6) *
+  0x400** (256 words 0x00RRGGBB).
+
+Pictures: 06 Terry, 07 Andy, 08 Joe, 09 Mai, 0A Geese (selectable after Billy on this version), 0B Kim,
+0C Billy, 0D Yamazaki, 0E Raiden, 0F Toji, 11 Tsugumi; all 11 checked by eye. 10 is **Li Xiangfei**, the
+hidden fighter: it builds fine but is left out of the menu while unlocking her is undecided.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

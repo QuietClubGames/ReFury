@@ -37,6 +37,7 @@ static void apply(int save) {
         g_applied_wide = g_settings.aspect == ASPECT_WIDE;
     }
     if (g_settings.pacing != g_applied_pacing) { video_set_pacing(g_settings.pacing); g_applied_pacing = g_settings.pacing; }
+    if (!netplay_active()) hw_set_unlock_xiangfei(g_settings.unlock_xiangfei != 0);   // online: the host's choice, fixed for the session
     g_aspect_mode = g_settings.aspect;
     g_blit_smooth = g_settings.filter == FILTER_SMOOTH;
     g_blit_scan = g_settings.filter == FILTER_SCANLINES ? 1.0f : 0.0f;

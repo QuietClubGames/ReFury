@@ -136,4 +136,14 @@ void func_9FC09B04(uint8_t* rdram, recomp_context* ctx) { (void)rdram; (void)ctx
 // 9FC09B24: invalidate/write back both caches, set the cache mode. Nothing to do.
 void func_9FC09B24(uint8_t* rdram, recomp_context* ctx) { (void)rdram; (void)ctx; }
 
+// 800641C4 (renamed in fatfurwa.toml): copies the game's working settings into the RAM copy of its save memory,
+// among them the select screen's roster byte. With "Unlock Li Xiangfei" on, that byte is the saved value while
+// it runs, so the unlock never goes into the save memory (hw.cpp, "Unlock Li Xiangfei").
+void func_800641C4_recomp(uint8_t* rdram, recomp_context* ctx);
+void func_800641C4(uint8_t* rdram, recomp_context* ctx) {
+    hw_unlock_saving(true);
+    func_800641C4_recomp(rdram, ctx);
+    hw_unlock_saving(false);
+}
+
 } // extern "C"

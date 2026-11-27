@@ -49,7 +49,7 @@ namespace {
 constexpr uint32_t MAGIC = 0x314B4252;      // "RBK1"
 constexpr uint32_t PROTO = 1;
 // Both players need the same emulation. Change this whenever the machine's behaviour changes.
-constexpr char BUILD[24] = "ReFury netplay 2";     // both sides must match; bump when a change alters the game's timeline
+constexpr char BUILD[24] = "ReFury netplay 3";     // both sides must match; bump when a change alters the game's timeline
 // The stack pointers at which the game waits for the next frame in its main loop (func_800746A8), one per kind
 // of screen: 0x80007F88 in fights, the others on the title, "How to play", select and attract screens
 // (FATFURWA_LOGVBL shows them). States can only be saved there; a fight-only list left the screens before
@@ -517,7 +517,7 @@ bool netplay_start(const NetplayOptions& opt, const char** error) {
                  "Over the internet they need your public address, and your\n"
                  "router must forward UDP port %d to this PC.", netplay_local_address(), opt.port);
         Config cfg = make<Config>(T_CONFIG);
-        cfg.ok = 1; cfg.delay = (uint8_t)std::clamp(opt.delay, 0, 15); cfg.unlock = 0; cfg.chunks = NV_CHUNKS;
+        cfg.ok = 1; cfg.delay = (uint8_t)std::clamp(opt.delay, 0, 15); cfg.unlock = opt.unlock_xiangfei; cfg.chunks = NV_CHUNKS;
         const time_t now = time(nullptr);
         struct tm lt = {};
         if (const struct tm* p = localtime(&now)) lt = *p;
@@ -618,6 +618,7 @@ bool netplay_start(const NetplayOptions& opt, const char** error) {
         }
         if (nv) memcpy(nv, nvbuf, NVRAM_SIZE);
         n.delay = cfg.delay; n.clock = cfg.clock;
+        hw_set_unlock_xiangfei(cfg.unlock != 0);   // the host's "Unlock Li Xiangfei", for the session
     }
 
     n.host = opt.host;

@@ -42,8 +42,9 @@ const Picture kPictures[] = {
     {"Ryuji Yamazaki", 0x0D, {{0x1610, 10, 12, 0x50, 0x40, 0, 0}, {0x1700, 10, 16, 0x50, 0x80, 0, 160}}, 2},
     {"Raiden", 0x0E, {{0x1840, 10, 16, 0x50, 0x80, 0, 0}, {0x1980, 9, 16, 0x50, 0x80, 0, 160}}, 2},
     {"Toji Sakata", 0x0F, {{0x1AA0, 7, 12, 0x20, 0x50, 0, 0}, {0x1B48, 10, 16, 0x50, 0x80, 0, 160}}, 2},
-    // Picture 0x10 is Li Xiangfei, the hidden fighter (blocks 0x1C88 7 x 10 rows/columns, anchor 20/20, and 0x1D14
-    // 10 x 14, anchor 50/80; it builds fine). Left out while unlocking her is undecided (NOTES.md to-do list).
+    // picture 0x10, the hidden fighter (menu: Game > Unlock Li Xiangfei); her two blocks are placed the way every
+    // other fighter's are (the second 160 lines under the first), which matches her select screen picture
+    {"Li Xiangfei", 0x10, {{0x1C88, 7, 10, 0x20, 0x20, 0, 0}, {0x1D14, 10, 14, 0x50, 0x80, 0, 160}}, 2},
     {"Tsugumi Sendo", 0x11, {{0x1E2C, 7, 14, 0x20, 0x70, 0, 0}, {0x1EF0, 10, 15, 0x50, 0x80, 0, 160}}, 2},
 };
 constexpr int kCount = (int)(sizeof kPictures / sizeof kPictures[0]);

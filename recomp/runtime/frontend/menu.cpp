@@ -117,6 +117,7 @@ static int view_rest(void) { return g_ctl_view == 1; }
 // Online play. While an online game runs, everything that changes how the game itself behaves is the host's
 // and fixed for the session, so those rows are switched off.
 ACCESS(online_delay, online_delay)
+ACCESS(unlock_xiangfei, unlock_xiangfei)
 static int online(void) { return H->online_active(); }
 static int offline(void) { return !H->online_active(); }
 static int can_join(void) { return offline() && g_settings.online_address[0]; }
@@ -284,6 +285,7 @@ static const Item k_game[] = {
     CHOICE("Region", "The board's BIOS region: the warning screen, the copyright line and the operator's starting settings. The board reads it at power on, so it applies after a restart.", get_region, set_region, k_region, offline),
     ACTION("Restart now to apply", "Starts the arcade board again with the new region.", act_restart, region_pending),
     CHOICE("Language", "The game's text: Japanese or English (the arcade's LANGUAGE setting, kept in its save memory).", get_language, set_language, k_language, rules_ready),
+    TOGGLE_EN("Unlock Li Xiangfei", "The hidden fighter joins the select screen, at the left of the bottom row (Geese gets his own box at the right). Off: the arcade's roster. Never written to the arcade's save memory.", get_unlock_xiangfei, set_unlock_xiangfei, offline),
     INFO("Arcade save memory", "Operator settings and high scores are kept between runs.", info_save),
 };
 // The arcade operator's game options (Test menu > GAME OPTIONS). Saved in the arcade's save memory.

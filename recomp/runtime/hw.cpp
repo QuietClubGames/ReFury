@@ -409,6 +409,32 @@ bool signature_at(uint32_t (*read)(uint32_t), uint32_t base) {
 uint32_t read_nv(uint32_t off) { return *nvram_word(off); }
 }
 
+// ---- "Unlock Li Xiangfei" ----------------------------------------------------------------
+// The select screen's roster is one byte the game keeps at 0x800E1DD2, loaded from its settings (the RAM copy
+// of the save memory at 0x800E1392, save memory 0x2032; NOTES.md, "Li Xiangfei"): 2 = the ten fighters on the
+// grid, 1 or 3 = Geese too (a hidden box right of Billy; 3 is the factory value), 0 = the full roster: the
+// bottom row shows six boxes, Xiangfei at the left and Geese at the right. The game itself sets 0 in one case. With the option on, the working byte is 0 at every frame; the
+// game's settings copy still gets the saved value (kernel.cpp wraps the function that copies it), so turning
+// the option off gives the arcade's roster back.
+constexpr uint32_t ROSTER_RAM = 0x000E1DD2, ROSTER_SAVED_RAM = 0x000E1392;
+namespace {
+bool g_unlock_xiangfei = false;
+void unlock_frame() {
+    if (g_unlock_xiangfei && g_ram) g_ram[ROSTER_RAM ^ 3] = 0;
+}
+}  // namespace
+bool hw_get_unlock_xiangfei(void) { return g_unlock_xiangfei; }
+void hw_set_unlock_xiangfei(bool on) {
+    const bool was = g_unlock_xiangfei;
+    g_unlock_xiangfei = on;
+    // turned off: the saved roster again (once the game has its settings; before that it loads them itself)
+    if (was && !on && g_ram && hw_game_options_ready()) g_ram[ROSTER_RAM ^ 3] = g_ram[ROSTER_SAVED_RAM ^ 3];
+    unlock_frame();
+}
+void hw_unlock_saving(bool begin) {
+    if (!g_unlock_xiangfei || !g_ram) return;
+    g_ram[ROSTER_RAM ^ 3] = begin ? g_ram[ROSTER_SAVED_RAM ^ 3] : 0;
+}
 // Ready = the game has loaded its settings into RAM (shortly after power on) and the save memory has them.
 bool hw_game_options_ready(void) {
     if (!g_ram) return false;
@@ -774,6 +800,7 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
         g_vblank_end = g_ticks + g_cfg.ticks_per_frame / 12;
         g_in_vblank = true;
         g_frame++;
+        unlock_frame();              // "Unlock Li Xiangfei": before the frame the game builds next
         if (!savestate_skip_video()) { PerfTimer t(g_perf_video); video_frame(); }   // draw + present the frame the game just built
         // Online play: exchange controls with the other player; may put the machine back to an earlier
         // frame (a rollback), after which the frames up to this one play again without being drawn.

@@ -242,6 +242,10 @@ int main(int argc, char** argv) {
         if (FILE* f = fopen(path.c_str(), "rb")) { fclose(f); cfg.bios_file = bios.c_str(); }
         else fprintf(stderr, "[frontend] %s not found, booting with brom1.bin (Japan)\n", path.c_str());
     }
+    // Unlock Li Xiangfei: the menu's setting with a window (applied by the front end when the window opens);
+    // headless runs leave the game as the arcade has it unless asked with --set unlock_xiangfei=1.
+    for (const char* o : overrides)
+        if (g_video_cfg.headless && !strcmp(o, "unlock_xiangfei=1")) hw_set_unlock_xiangfei(true);
     fe_note_running_bios(cfg.bios_file);
     fprintf(stderr, "[boot] BIOS %s\n", cfg.bios_file ? cfg.bios_file : "brom1.bin");
 
@@ -255,6 +259,7 @@ int main(int argc, char** argv) {
     if (!no_nvram) fe_nvram_init(nvram);
     if (netplay) {
         net.max_frames = cfg.max_frames;
+        net.unlock_xiangfei = hw_get_unlock_xiangfei();
         const char* why = "";
         if (!netplay_start(net, &why)) {
             // With a window: say why (unless the player cancelled), then start again for ordinary play.

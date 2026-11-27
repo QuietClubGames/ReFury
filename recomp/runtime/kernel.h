@@ -24,6 +24,10 @@ void func_80009CC0(uint8_t* rdram, recomp_context* ctx); // random number genera
 // The interrupt dispatcher the exception handler calls (translated as usual; hw_events calls it).
 void func_80008CA0(uint8_t* rdram, recomp_context* ctx);
 
+// Wrapped, not replaced (fatfurwa.toml: renamed): the original is func_800641C4_recomp.
+void func_800641C4(uint8_t* rdram, recomp_context* ctx); // copy the working settings into the saved copy
+void func_800641C4_recomp(uint8_t* rdram, recomp_context* ctx);
+
 // BIOS service routines
 void func_9FC08100(uint8_t* rdram, recomp_context* ctx); // write a TLB entry
 void func_9FC09300(uint8_t* rdram, recomp_context* ctx); // cache mode + TLB setup + fb control

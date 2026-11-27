@@ -14,6 +14,7 @@ struct NetplayOptions {
     const char* join = nullptr;   // --netplay-join ADDRESS[:PORT]
     int port = 7600;
     int delay = 2;                // --netplay-delay N: frames between pressing and the game seeing it (host decides)
+    bool unlock_xiangfei = false; // the host's setting; the joiner gets it from the host
     uint32_t max_frames = 0;      // --frames (tests): stop there, once every frame before it is settled
 };
 

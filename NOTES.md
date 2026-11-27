@@ -101,8 +101,8 @@ the other HNG64 games:
    - `frontend/fe_input.cpp` and `menu.cpp`: control schemes and the Rules/Game pages, made for
      SamSho's buttons and options.
    - Comments throughout still describe SamSho 64; fix them as each part is redone.
-9. **Unlock Geese and Xiangfei** as a menu option (like ReBuriki's "Unlock Silber")? The owner's call:
-   in ReSho 64 the hidden bosses were left out.
+9. ~~**Unlock Geese and Xiangfei**~~: the owner chose to add it; done (section "Li Xiangfei"). Geese was
+   never locked on this version (a hidden box right of Billy).
 10. Setup art and icon (`setup_art.png`, `icon_art.png` in the root): the owner's to supply. ~~Git
     history~~ and ~~an installer test~~: done (Setup works end to end, section "checks while the owner
     was away").
@@ -514,7 +514,7 @@ How they were found:
 
 Pictures: 06 Terry, 07 Andy, 08 Joe, 09 Mai, 0A Geese (selectable after Billy on this version), 0B Kim,
 0C Billy, 0D Yamazaki, 0E Raiden, 0F Toji, 11 Tsugumi; all 11 checked by eye. 10 is **Li Xiangfei**, the
-hidden fighter: it builds fine but is left out of the menu while unlocking her is undecided.
+hidden fighter: in the menu too since the unlock option (next section).
 
 ## 2026-11-27: against MAME
 
@@ -537,6 +537,34 @@ chosen frames (`-video none -nothrottle -skip_gameinfo -autoboot_script`; its `f
   real-board footage confirmed for Buriki's how-to-play window), so proportions are kept and the letterbox
   edges still line up exactly. Left as it is; worth a look against footage of the real board's intro.
 - Horizontal placement and the letterbox rows (65-416 of the shown picture) are the same in both.
+
+## 2026-11-27: Li Xiangfei (Game > Unlock Li Xiangfei)
+
+**Where the roster is decided.** Walking the select cursor showed Geese in a hidden box: right from Billy (the
+last of the bottom row's four) goes to Geese, and right again back to Yamazaki; left from Yamazaki goes to
+Billy. A RAM search over the walk found the cursor's slot at 0x80089912 (Yamazaki 6, Billy 9, Geese 10); a
+temporary trace of writes to it (not kept) led to the cursor code, `func_8003D8A8`. It reads a signed byte at
+**0x800E1DD2** to decide how far the bottom row goes: 2 = slots 6-9 only, 1 or 3 = slot 10 (Geese) too,
+0 (and 4 or more) = slots 10 and 11. That byte is loaded from the settings (RAM copy 0x800E1392, save memory
+0x2032; factory value 3, set by the game's resets at 0x800643A0 / 0x80064694 / 0x80064C14) and read in about
+40 places. The game itself sets 0 at the start of a game when the halfword at gp-0x79F6 is set (not looked
+into). The fighter numbers in that code are picture - 5 (Terry 1 ... Xiangfei 11, Tsugumi 12).
+
+**With 0** the bottom row shows six boxes: Xiangfei at the left, then Yamazaki, Tsugumi, Toji, Billy and Geese.
+Checked: picking Xiangfei gives her select picture ("XIANGFEI"), the versus screen and a fight against Toji
+Sakata ("LI XIANGFEI" on the health bar) that plays.
+
+**The option** (`hw.cpp`, on by default like ReBuriki's "Unlock Silber"): at every vblank the working byte is
+set to 0. The one function that copies the working settings into the saved copy, `func_800641C4` (called when
+the Test menu saves), is wrapped (`fatfurwa.toml` `renamed`, `kernel.cpp`): while it runs the byte holds the
+saved value, so the unlock never reaches the save memory. Checked: a Test-menu change of Difficulty saved with
+the option on and off gives byte-for-byte the same save memory (0x2032 = 3 both times). Turning it off puts the
+saved value back. Headless runs leave it off unless `--set unlock_xiangfei=1`; with it off the scripted
+5000-frame run still ends with fingerprint A2E8033754231F52. Online the host's setting goes to the joiner in
+the start-up handshake (build string "ReFury netplay 3"); the bad-connection test passes (60 of 60 memory
+checks the same, host = ordinary run). Not tried online with the option on, nor between two real PCs.
+
+Her menu picture (picture 0x10) is in the menu art now: 12 pictures.
 
 ### Parked: the PlayStation version (SLUS-01001)
 

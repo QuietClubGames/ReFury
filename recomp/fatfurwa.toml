@@ -14,6 +14,11 @@ trace_mode = true
 uses_mips3_float_mode = true
 
 [patches]
+# Wrapped by hand in the runtime (kernel.cpp): the recompiled function is called func_..._recomp.
+#   func_800641C4: copies the game's working settings into its saved copy ("Unlock Li Xiangfei")
+renamed = [
+    "func_800641C4",
+]
 # Low-level CPU control functions (see kernel_funcs.txt). Rewritten by hand in the runtime.
 ignored = [
     "func_800080B0",  # exception handler: Cause, EPC, eret (interrupts are delivered by hw_events)

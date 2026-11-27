@@ -33,6 +33,11 @@ enum HwGameOption { GOPT_FREE_PLAY, GOPT_DIFFICULTY, GOPT_TIME_SPEED, GOPT_DAMAG
 bool hw_game_options_ready(void);           // false until the game has set up / loaded its settings
 int  hw_game_option_get(int option);        // -1 when not ready
 void hw_game_option_set(int option, int value);   // saved (nvram) and applied to the running game
+// "Unlock Li Xiangfei" (menu: Game): the hidden fighter is on the select screen whatever the save memory says.
+// Never saved into the arcade's save memory. Online: the host's setting, for the whole session.
+void hw_set_unlock_xiangfei(bool on);
+bool hw_get_unlock_xiangfei(void);
+void hw_unlock_saving(bool begin);         // kernel.cpp, around the game's own copy of its settings
 [[noreturn]] void hw_fatal(const char* fmt, ...);
 // Called with the message just before hw_fatal exits (main.cpp shows it in a message box when the
 // game runs without a console, as the installed game does).

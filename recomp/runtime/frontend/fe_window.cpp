@@ -236,6 +236,9 @@ void fe_window_open(void) {
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandleA(nullptr);
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    // The window's icon (title bar, taskbar, Alt+Tab): the exe's own, resource 1, which Setup builds in (Terry, made
+    // from the player's ROMs, build_from_rom.py). A build without one gets Windows' plain icon, as before.
+    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = "ReFuryWindow";
     RegisterClassA(&wc);

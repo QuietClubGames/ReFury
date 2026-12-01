@@ -30,6 +30,7 @@ struct Settings {
     int show_fps;
     int volume;           // 0-100
     int mute;
+    int step_buttons;     // 1 = the Controls page's two step controls work (each presses D with up or down)
     int unlock_xiangfei;  // 1 = the hidden fighter Li Xiangfei is on the select screen from the start (hw_set_unlock_xiangfei)
     int region;           // REGION_*: which BIOS the board boots with (the game's language); applies after restart
     int online_delay;     // online play: frames between pressing a button and the game seeing it (the host's is used)

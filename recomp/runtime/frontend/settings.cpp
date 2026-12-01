@@ -20,6 +20,7 @@ void settings_defaults(Settings* s) {
     s->hud_edges = 1;              // widescreen: health bars out at the screen edges
     s->volume = 100;
     s->region = REGION_USA;        // English by default; Japanese stays selectable
+    s->step_buttons = 0;           // the arcade's own controls unless the player asks for the extras
     s->unlock_xiangfei = 1;        // like ReBuriki's "Unlock Silber": on unless the player wants the arcade's roster
     s->online_delay = 2;
     s->online_port = 7600;
@@ -63,6 +64,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"mute", offsetof(Settings, mute), 0, 1},
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"unlock_xiangfei", offsetof(Settings, unlock_xiangfei), 0, 1},
+    {"step_buttons", offsetof(Settings, step_buttons), 0, 1},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},
     {"online_port", offsetof(Settings, online_port), 1024, 65535},
 };

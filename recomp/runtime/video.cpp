@@ -441,6 +441,12 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
     // at the screen edges (prepare_wide_2d).
     const bool pinned = !wraparound && cliprect.min_x < 0 && incxx == 0x10000 && incxy == 0 &&
                         ((startx + (u32)source_line_to_use * (u32)incyx) >> 16) == 0;
+    // Widescreen: a layer blown up at least 16 times across (no wrapping) is a solid fill, not a picture. The
+    // game's flashes are one 8-pixel tile of the front layer stretched over the whole screen (tilemap columns
+    // 504-511 across the 512 columns), turned white by brightening its palette. In the sides it would read the
+    // tiles next to that one: empty on the left, something else on the right, so the flash stopped at the old
+    // left edge and went past the right one. Outside the arcade's columns it reads the edge columns' pixels.
+    const bool blown_up = !wraparound && cliprect.min_x < 0 && incxx > 0 && incxx <= 0x1000 && incxy == 0;
 
     // (unsigned: the widescreen margin makes min_x negative, and these wrap like the hardware's counters)
     startx +=(u32)cliprect.min_x * (u32)incxx + (u32)source_line_to_use * (u32)incyx;
@@ -456,8 +462,8 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
         };
         u32 a, b, c, d, e, f2, g2, h2;
         at(cliprect.min_x, a, b); at(0, c, d); at(511, e, f2); at(cliprect.max_x, g2, h2);
-        fprintf(stderr, "[tm %d line %d] regs %04X split %d %dx%d wrap %d  x %d:(%u,%u) 0:(%u,%u) 511:(%u,%u) %d:(%u,%u)\n",
-                tm, cliprect.min_y, tileregs, splitside, width, height, wraparound, cliprect.min_x, a, b, c, d, e, f2,
+        fprintf(stderr, "[tm %d line %d] regs %04X mode %d split %d %dx%d wrap %d  x %d:(%u,%u) 0:(%u,%u) 511:(%u,%u) %d:(%u,%u)\n",
+                tm, cliprect.min_y, tileregs, (int)drawformat, splitside, width, height, wraparound, cliprect.min_x, a, b, c, d, e, f2,
                 cliprect.max_x, g2, h2);
     }
 
@@ -472,11 +478,17 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
     for (int x = cliprect.min_x; x <= cliprect.max_x; x++, dest++, cx += incxx, cy += incxy) {
         if (x == 0 && cliprect.min_x < 0) mosaic_counter = 0;   // on screen: exactly as without the margin
         if (pinned && (x < 0 || x >= VIDEO_W)) continue;
+        u32 px = cx, py = cy;
+        if (blown_up && (x < 0 || x >= VIDEO_W)) {
+            const int edge = x < 0 ? 0 : VIDEO_W - 1;
+            px = startx + (u32)(edge - cliprect.min_x) * (u32)incxx;
+            py = starty + (u32)(edge - cliprect.min_x) * (u32)incxy;
+        }
         u32 sx, sy;
-        if (wraparound) { sx = (cx >> 16) & xmask; sy = (cy >> 16) & ymask; }
+        if (wraparound) { sx = (px >> 16) & xmask; sy = (py >> 16) & ymask; }
         else {
-            if (!(cx < widthshifted && cy < heightshifted)) continue;
-            sx = cx >> 16; sy = cy >> 16;
+            if (!(px < widthshifted && py < heightshifted)) continue;
+            sx = px >> 16; sy = py >> 16;
         }
         if (mosaic_counter == 0) {
             opaque = tilemap_pixel(tm, k, sx, sy, datasrc, tc);
@@ -643,7 +655,9 @@ int hud_shift_for(int x, int y, int w, int h, int shift) {
 }
 
 // The fight display is there when the health bars are: a sprite block at least 150 wide in the top band on
-// each side of the middle (the bars' frames, 208 wide).
+// each side of the middle (the bars' frames, 208 wide and 32 tall). At most 64 tall: the select screen's
+// fighter pictures are as wide but 128-160 tall, and without that limit the select screen counted as a fight
+// (3D wide behind a 4:3 picture, its bottom corners pushed out to the edges). FATFURWA_HUDWHY lists the blocks.
 bool hud_on_screen() {
     const int spriteoffsx = (m_spriteregs[1] >> 0) & 0xffff, spriteoffsy = (m_spriteregs[1] >> 16) & 0xffff;
     bool left = false, right = false;
@@ -657,12 +671,42 @@ bool hud_on_screen() {
             const u8 zoom_shift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
             const s32 dx = (s32)zoomx << zoom_shift;
             const int w = (int)(((int64_t)(chainx + 1) * 0x100000 + dx - 1) / dx);
+            const int h = (chainy + 1) * 16;
             const int x = sext((s16)((s[0] & 0xffff) + spriteoffsx), 10), y = sext((s16)((s[0] >> 16) + spriteoffsy), 10);
-            if (w >= 150 && y >= 16 && y < 72) { if (x + w <= 256) left = true; else if (x >= 256) right = true; }
+            static const bool why = getenv("FATFURWA_HUDWHY") != nullptr;   // diagnostics: the wide blocks seen
+            if (why && w >= 150 && y >= 16 && y < 72)
+                fprintf(stderr, "[hud] frame %u block x %d y %d w %d h %d group %u\n", hw_frame_number(), x, y, w, h, (s[4] >> 20) & 7);
+            if (w >= 150 && h <= 64 && y >= 16 && y < 72) { if (x + w <= 256) left = true; else if (x >= 256) right = true; }
         }
         cur = next;
     }
     return left && right;
+}
+
+// The intro's letterbox: a bar at the top and one at the bottom, each a single sprite tile blown up 16 times or
+// more across over the arcade's whole width (sprite 0 at y -34 and sprite 1 at y 402, tile 1, 32 times wider).
+bool letterbox_bars() {
+    const int spriteoffsx = (m_spriteregs[1] >> 0) & 0xffff, spriteoffsy = (m_spriteregs[1] >> 16) & 0xffff;
+    const u8 zoom_shift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
+    bool top = false, bottom = false;
+    int cur = 0;
+    while (cur < (0xc000 / 4) / 8) {
+        const u32* s = &m_spriteram[cur * 8];
+        const int chainy = s[2] & 0xf, chainx = (s[2] & 0xf0) >> 4;
+        const int next = !(s[2] & 0x100) ? cur + 1 : cur + (chainx + 1) * (chainy + 1);
+        const u32 zoomx = s[1] & 0xffff, zoomy = s[1] >> 16;
+        if (zoomx && zoomy && chainx == 0) {
+            const s32 dx = (s32)zoomx << zoom_shift, dy = (s32)zoomy << zoom_shift;
+            const int x = sext((s16)((s[0] & 0xffff) + spriteoffsx), 10), y = sext((s16)((s[0] >> 16) + spriteoffsy), 10);
+            const int w = (int)((0x100000 + dx - 1) / dx), h = (int)(((int64_t)(chainy + 1) * 0x100000 + dy - 1) / dy);
+            if (dx <= 0x1000 && x <= 0 && x + w >= VIDEO_W) {
+                if (y + h <= PICTURE_TOP + 120) top = true;
+                else if (y >= PICTURE_TOP + PICTURE_H - 120) bottom = true;
+            }
+        }
+        cur = next;
+    }
+    return top && bottom;
 }
 
 void draw_sprites_buffer(int hud_shift = 0) {
@@ -729,6 +773,14 @@ void draw_sprites_buffer(int hud_shift = 0) {
             const float k = video_wide_factor();
             xpos = (s16)std::lround(256.0 + (xpos - 256.0) * k);
             jdx = std::max<s32>(1, (s32)std::lround(dx / k));
+        } else if (g_spr_ext > 0 && chainx == 0 && dx <= 0x1000 &&
+                   xpos <= 0 && xpos + (0x100000 + dx - 1) / dx >= VIDEO_W) {
+            // Widescreen: one tile blown up 16 times or more across, over the arcade's whole width, is a solid
+            // fill, not a picture: the intro's letterbox bars are two (one 16x16 tile 32 times wider, at the top
+            // and the bottom, fading from black to grey as the Terry close-up turns into the demo fight). Drawn
+            // over the wide width too, or the bars stopped at the old edges with the scene beside them.
+            xpos = (s16)-g_spr_ext;
+            jdx = std::max<s32>(1, 0x100000 / (VIDEO_W + 2 * g_spr_ext));
         } else if (hud_shift && group < 0x4000) {         // a front-layer sprite: part of the fight display?
             const int width = (int)(((int64_t)(chainx + 1) * 0x100000 + dx - 1) / dx);
             xpos = (s16)(xpos + hud_shift_for(xpos, ypos, width, (int)full_dstheight, hud_shift));
@@ -1193,8 +1245,10 @@ void stretch_wide(u32* buf, float k) {
         u32* row = &buf[y * WIDE_W];
         memcpy(mid, row + WIDE_M, sizeof mid);
         for (int c = 0; c < WIDE_W; c++) {
+            // (a column a hair outside the picture takes its edge pixel: rounding left the window's outermost
+            // column empty, a line down the left edge on the intro's blue "WILD AMBITION" screen)
             const int sx = (int)std::floor(256.0f + ((float)(c - WIDE_M) + 0.5f - 256.0f) / k);
-            row[c] = (sx >= 0 && sx < VIDEO_W) ? mid[sx] : 0;
+            row[c] = (sx >= -2 && sx < VIDEO_W + 2) ? mid[std::clamp(sx, 0, VIDEO_W - 1)] : 0;
         }
     });
 }
@@ -1216,7 +1270,7 @@ void stretch_edges(u32* buf, float k) {
             else if (x > VIDEO_W - EDGE_SRC) sx = VIDEO_W - (VIDEO_W + extra - x) * s;
             else sx = x;
             const int i = (int)std::floor(sx);
-            row[c] = (x >= -extra && x < VIDEO_W + extra && i >= 0 && i < VIDEO_W) ? mid[i] : 0;
+            row[c] = (x >= -extra - 2 && x < VIDEO_W + extra + 2) ? mid[std::clamp(i, 0, VIDEO_W - 1)] : 0;
         }
     });
 }
@@ -1369,6 +1423,11 @@ void screen_update(bool split) {
     update_all_palettes();
     const u32 fill = (fbcontrol(0) & 0x01) ? pal_main[0] : BLACK;
     for (auto& p : g_bitmap) p = fill;
+    static const bool fadelog = getenv("FATFURWA_FADELOG") != nullptr;
+    if (fadelog) fprintf(stderr, "[fade] frame %u tc14 %08X tc18 %08X tc1C %08X tc24 %08X mods %08X %08X %08X %08X %08X %08X %08X %08X\n",
+                         hw_frame_number(), m_tcram[0x14 / 4], m_tcram[0x18 / 4], m_tcram[0x1c / 4], m_tcram[0x24 / 4],
+                         m_tcram[0x28 / 4], m_tcram[0x2c / 4], m_tcram[0x30 / 4], m_tcram[0x34 / 4], m_tcram[0x38 / 4],
+                         m_tcram[0x3c / 4], m_tcram[0x40 / 4], m_tcram[0x44 / 4]);
     if (m_screen_dis) return;
 
     // Widescreen layers: only when the picture uses the whole screen width.
@@ -1391,6 +1450,15 @@ void screen_update(bool split) {
     // The K.O. close-up (about 80 frames, the camera looking up from the floor) has no floor layer, but it is
     // still the fight: the health bars are on screen. Without this the picture dropped to 4:3 for it.
     if (!g_arena && hud_on_screen()) g_arena = true;
+    // A letterboxed shot is a 4:3 cut scene, whatever is switched on behind it: at the end of the intro's Terry
+    // close-up the demo fight's arena is already on, hidden behind the close-up's white 3D backdrop, and the
+    // picture went wide for a second (white to the screen edges, the letterbox bars in the middle only) before
+    // the title screen took it back to 4:3.
+    if (g_arena && letterbox_bars()) {
+        g_arena = false;
+        static const bool why = getenv("FATFURWA_LETTERBOX") != nullptr;
+        if (why) fprintf(stderr, "[letterbox] frame %u: 4:3\n", hw_frame_number());
+    }
     extract_art();
     const bool treat2d = wide && prepare_wide_2d();
 

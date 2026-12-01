@@ -9,6 +9,7 @@ Build a playable Fatal Fury: Wild Ambition from the player's own ROMs: the step 
 3. translate it to C                        (N64Recomp, then tools/fix_generated.py)
 4. compile and link                         (64-bit clang++, in parallel)
 5. start the new game once without a window to make sure it boots
+   (and once more for its icon: Terry's head and cap from his select-screen picture, make_rom_icon, rom_art.py)
 6. copy the game and its ROM data to --dest  (settings, saves and controls already there are kept)
 
 Nothing made from the ROMs is ever shipped: this script makes it on the player's machine. Lines starting
@@ -305,11 +306,14 @@ END
 
 
 def resource_object(build, clangxx):
-    """The game's icon (tools/install/game.ico, if make_package.py made one) and version details."""
+    """The game's icon and version details. The icon: rom_icon.ico in the build folder (Terry, made from the
+    player's ROMs by make_rom_icon), or else tools/install/game.ico (make_package.py's)."""
     windres = os.path.join(os.path.dirname(clangxx), "llvm-windres.exe")
     if not os.path.isfile(windres):
         return []
-    ico = os.path.join(HERE, "game.ico")
+    ico = os.path.join(build, "rom_icon.ico")
+    if not os.path.isfile(ico):
+        ico = os.path.join(HERE, "game.ico")
     have_icon = os.path.isfile(ico)
     if have_icon:
         shutil.copyfile(ico, os.path.join(build, "game.ico"))
@@ -331,6 +335,31 @@ def resource_object(build, clangxx):
         say("icon and version details skipped: " + p.stdout.strip())
         return []
     return [obj]
+
+
+def make_rom_icon(build, roms, exe_tmp):
+    """The game's icon from the player's own ROMs: the new game runs headless for a moment with
+    FATFURWA_DUMP_ART set, which saves the fighters' select-screen pictures it builds at start-up, and rom_art.py
+    makes the icon from Terry's. True if it was made. Anything going wrong only means the plain icon, so it never
+    stops the install."""
+    import rom_art
+    art = os.path.join(build, "art")
+    try:
+        os.makedirs(art, exist_ok=True)
+        env = dict(os.environ, FATFURWA_DUMP_ART=art)
+        p = subprocess.run([exe_tmp, "--headless", "--no-sound", "--frames", "2", "--roms", roms], cwd=build,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                           creationflags=NO_WINDOW, timeout=300, env=env)
+        picture = os.path.join(art, rom_art.PICTURE)
+        if p.returncode != 0 or not os.path.isfile(picture):
+            say("icon: no picture of Terry")
+            return False
+        rom_art.icon_from_art(picture, os.path.join(build, "rom_icon.ico"))
+        say("icon: made from Terry's select-screen picture")
+        return True
+    except Exception as e:                    # (an icon is not worth failing the install over)
+        say(f"icon: not made ({e})")
+        return False
 
 
 def link(build, clangxx, objs, exe):
@@ -473,6 +502,10 @@ def main():
     say("\n".join((p.stdout or "").splitlines()[-12:]))
     if p.returncode != 0:
         fail("The game was built but did not start correctly (see setup.log)." + plain_path_hint(dest))
+
+    progress(95, "Making the game's icon from your ROMs")
+    if make_rom_icon(build, roms, exe_tmp):
+        link(build, clangxx, objs, exe_tmp)          # again, with the icon
 
     progress(96, "Installing")
     exe = install(build, roms, exe_tmp, dest)

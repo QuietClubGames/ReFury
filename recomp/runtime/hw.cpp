@@ -1,6 +1,7 @@
 // Hyper Neo Geo 64 hardware layer: memory map, registers, DMA, interrupts, timing.
 // Reference: MAME src/mame/snk/hng64.cpp (main_map, sysregs, irqc, dmac, dualport, rtc).
 #include "hw.h"
+extern "C" __declspec(dllimport) unsigned short __stdcall RtlCaptureStackBackTrace(unsigned long, unsigned long, void**, unsigned long*);
 #include "product.h"
 #include "input.h"
 #include "video.h"
@@ -814,6 +815,20 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
         if (!savestate_skip_video()) { PerfTimer t(g_perf_video); video_frame(); }   // draw + present the frame the game just built
         // Online play: exchange controls with the other player; may put the machine back to an earlier
         // frame (a rollback), after which the frames up to this one play again without being drawn.
+        {   // Diagnostics: FATFURWA_CHAIN=a,b prints, for frames a to b, where the frame ended (code site, stack) and
+            // the return addresses on the game's stack (words in code between sp and the stack's top, 0x80008000).
+            static uint32_t ca = 0, cb = 0;
+            static const bool chain = getenv("FATFURWA_CHAIN") && sscanf(getenv("FATFURWA_CHAIN"), "%u,%u", &ca, &cb) == 2;
+            if (chain && g_frame >= ca && g_frame <= cb) {
+                const uint32_t sp = (uint32_t)((recomp_context*)ctx)->r29;
+                void* trace[62];
+                unsigned long h = 0;
+                RtlCaptureStackBackTrace(0, 62, trace, &h);
+                fprintf(stderr, "[chain] frame %u site %p sp %08X chain %08lX irq %d:", g_frame, __builtin_return_address(0), sp,
+                        h, (int)g_in_irq);
+                fprintf(stderr, "\n");
+            }
+        }
         netplay_frame(ctx, __builtin_return_address(0), g_in_irq);
         input_sample_frame();        // controls for the next frame
         { PerfTimer t(g_perf_sound); sound_frame(); }   // this frame's audio to the speakers / WAV

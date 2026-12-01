@@ -166,6 +166,14 @@ static void start_profiler() {
 }
 #endif
 
+// The game runs from here. Everything below this function's frame on the native stack is the game's (the
+// recompiled functions and the hardware code they call): online play saves and restores that part of the stack
+// with each saved state (netplay.cpp), so it needs to know where it starts.
+__attribute__((noinline)) static void run_game() {
+    netplay_set_stack_top(__builtin_frame_address(0));
+    func_80008000(g_ram, &g_ctx);   // the game's entry point (cart header +0x5C)
+}
+
 int main(int argc, char** argv) {
 #ifdef _WIN32
     log_to_file_if_no_console();
@@ -291,6 +299,6 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     start_profiler();
 #endif
-    func_80008000(g_ram, &g_ctx);   // the game's entry point (cart header +0x5C)
+    run_game();
     hw_fatal("game entry point returned");
 }

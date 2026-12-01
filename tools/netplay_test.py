@@ -96,6 +96,7 @@ if a.windowed:
 def start(name, extra, sim=None):
     env = dict(os.environ)
     env.pop('FATFURWA_NET_SIM', None)
+    env['FATFURWA_NET_PROGRESS'] = '1'     # a progress line every 600 frames, written out at once
     if sim:
         env['FATFURWA_NET_SIM'] = sim
     log = open(os.path.join(out, name + '.log'), 'w')

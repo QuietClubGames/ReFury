@@ -79,7 +79,10 @@ bool video_focused(void);
 
 // ---- controls (fe_input.cpp) ----
 // A player's controls, as on the cabinet: the stick's four directions, the buttons A B C D, Start, coin.
-enum { FB_UP, FB_DOWN, FB_LEFT, FB_RIGHT, FB_B1, FB_B2, FB_B3, FB_B4, FB_START, FB_COIN, FB_COUNT };
+// The arcade's ten controls, then two extras of this port (Controls > Step buttons): each presses D with the stick
+// up or down, the sidestep into the background or the foreground.
+enum { FB_UP, FB_DOWN, FB_LEFT, FB_RIGHT, FB_B1, FB_B2, FB_B3, FB_B4, FB_START, FB_COIN, FB_ARCADE,
+       FB_STEP_BACK = FB_ARCADE, FB_STEP_FRONT, FB_COUNT };
 enum { SRC_NONE = 0, SRC_DUP, SRC_DDOWN, SRC_DLEFT, SRC_DRIGHT, SRC_START, SRC_BACK, SRC_LS, SRC_RS,
        SRC_LB, SRC_RB, SRC_A, SRC_B, SRC_X, SRC_Y, SRC_LT, SRC_RT, SRC_COUNT };
 void pad_init(void);

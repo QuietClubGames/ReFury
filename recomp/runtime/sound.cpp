@@ -259,7 +259,8 @@ extern "C" void sound_frame(void) {
         fprintf(stderr, "[snd %u] status: V53 %04X:%04X, key-ons %llu, DMA words %llu, dsp dma %d, latches main %04X %04X sound %04X %04X\n",
                 hw_frame_number(), g_cpu.cs(), g_cpu.ip(), (unsigned long long)g_keyons, (unsigned long long)g_dma_words,
                 (int)g_dsp.dma_running(), main_latch[0], main_latch[1], sound_latch[0], sound_latch[1]);
-    if (!g_out.empty()) audio_out_push(g_out.data(), (int)(g_out.size() / 2));
+    // (an online rollback's replayed frames were heard the first time: what the board makes again is dropped)
+    if (!g_out.empty() && !netplay_replaying()) audio_out_push(g_out.data(), (int)(g_out.size() / 2));
     g_out.clear();
     if (g_prof.on && hw_frame_number() % 600 == 0) {
         const double f = 600.0;
@@ -283,7 +284,12 @@ extern "C" void sound_frame(void) {
 extern "C" uint32_t sound_main_read(uint32_t pa) {
     sound_run();
     if (pa == 0x68000000) return (uint32_t)main_latch[0] << 16 | main_latch[1];
-    if (pa == 0x68000004) return (uint32_t)sound_latch[0] << 16 | sound_latch[1];
+    if (pa == 0x68000004) {
+        static const bool logrd = getenv("FATFURWA_LOGRD") != nullptr;   // diagnostics: the board's replies the game reads
+        if (logrd) fprintf(stderr, "[rd %u] 68000004 = %04X %04X%s\n", hw_frame_number(), sound_latch[0], sound_latch[1],
+                           savestate_skip_sound() ? " (replay)" : "");
+        return (uint32_t)sound_latch[0] << 16 | sound_latch[1];
+    }
     return 0;
 }
 

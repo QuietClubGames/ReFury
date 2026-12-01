@@ -1,49 +1,354 @@
+<div align="center">
+
+<img src="docs/images/icon.png" alt="" width="96">
+
 # ReFury
 
-**Fatal Fury: Wild Ambition, rebuilt for Windows.** An unofficial PC version of SNK's 1999 Hyper Neo Geo 64
-arcade fighter, made the same way as [ReBuriki](https://github.com/QuietClubGames/ReBuriki) and ReSho 64: the
-arcade program is translated into a native Windows program (a *static recompilation*), with the arcade
-hardware replaced by portable code. Not an emulator.
+**Fatal Fury: Wild Ambition, rebuilt for Windows.**<br>
+An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 
-> **This does not include the game.** You need your own legally obtained copies of two arcade ROM sets, as
-> MAME names them: `fatfurwa.zip` (Fatal Fury: Wild Ambition / Garou Densetsu: Wild Ambition, rev. A) and
-> `hng64.zip` (the Hyper Neo Geo 64 system ROMs). Setup builds the game from them on your PC.
+[![Latest release](https://img.shields.io/github/v/release/QuietClubGames/ReFury?include_prereleases&label=download&style=for-the-badge&color=f27b2b)](../../releases)
+[![Downloads](https://img.shields.io/github/downloads/QuietClubGames/ReFury/total?style=for-the-badge&color=4c8bf5)](../../releases)
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)
+[![Licence](https://img.shields.io/badge/licence-MIT%20%2B%20MAME's-6e7781?style=for-the-badge)](LICENSE.md)
 
-**Status: just started (2026-11-26).** The project is set up from ReSho 64's code and pointed at the
-Fatal Fury ROMs. It does not build or run yet. [NOTES.md](NOTES.md) has the plan and what is known so far.
+**[Download](../../releases)** · [Install](#install) · [How to play](#how-to-play) · [Controls](#controls) · [The menu](#the-menu) · [Playing online](#playing-online-experimental) · [Troubleshooting](#troubleshooting)
 
-## What it will add
+<img src="docs/images/fight_fire.png" alt="Terry against Mai at the waterfall, widescreen and enhanced graphics" width="820">
 
-The same as the other recomps:
+</div>
 
-- **Sharper 3D**: fighters redrawn on your graphics card at your screen's resolution (F9 switches back to the
-  arcade's own picture).
-- **Widescreen** fights, with the health bars where the arcade put them or at the screen edges.
-- **Display options**: window, borderless or exclusive full screen; 4:3, stretched or whole-number scaling;
-  sharp, smooth, scanline or CRT filter.
-- **Regions**: Japan, USA, World or Korea, from the menu.
-- **Controls**: keyboard and Xbox-style controllers for two players, ready-made layouts and full remapping.
-- **Arcade settings in a menu**: free play, difficulty and the rest of the operator's options.
-- **Online play (experimental)**: two players with rollback, connecting directly.
+> [!IMPORTANT]
+> ReFury does **not** include the game. You need your own legally obtained copies of two arcade ROM sets, as
+> MAME names them: `fatfurwa.zip` (Fatal Fury: Wild Ambition / Garou Densetsu: Wild Ambition) and `hng64.zip`
+> (the Hyper Neo Geo 64 system ROMs). Setup builds the game from them on your PC. The download contains only
+> ReFury's own code and the open-source tools it uses.
+
+> [!TIP]
+> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**). Inside the menu the mouse
+> works too: point at something to choose it, click to change it.
+
+> [!WARNING]
+> **This is an early test release.** In automated tests every fighter plays through arcade mode to their
+> ending, and online play stays in step through simulated bad connections. **Online play is experimental:** it
+> has only been tested with two copies of the game on one PC, never between two real PCs over the internet.
+> Reports of how it works for you are very welcome.
+
+## Contents
+
+- [What ReFury adds](#what-refury-adds)
+- [The game](#the-game)
+- [What you need](#what-you-need)
+- [Install](#install), [update](#updating) and [uninstall](#uninstalling)
+- [How to play](#how-to-play)
+- [Controls](#controls)
+- [Widescreen](#widescreen)
+- [The menu](#the-menu)
+- [Arcade settings](#arcade-settings)
+- [Playing online (experimental)](#playing-online-experimental)
+- [Your files](#your-files)
+- [Troubleshooting](#troubleshooting)
+- [Known gaps](#known-gaps)
+- [For developers](#for-developers)
+- [About and credits](#about-and-credits)
+
+## What ReFury adds
+
+| | |
+|---|---|
+| **Sharper 3D** | The fighters and arenas are redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
+| **Widescreen** | Fights fill a 16:9 screen with more of each arena at the sides, with the health bars where the arcade put them or at the screen edges. Flashes and full-screen effects fill the width too. |
+| **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines or a CRT look. |
+| **Li Xiangfei unlocked** | The hidden fighter is on the select screen, on by default (menu, Game page). |
+| **Controllers** | Xbox-style controllers for two players, two ready-made layouts, full remapping, and optional **step buttons**: one button for each way of the sidestep. |
+| **Arcade settings in a menu** | Free play, difficulty, timer speed, damage, rounds to win, violence, language, region and the rest of the operator's options. |
+| **Online play (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
+| **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
+
+<div align="center">
+<img src="docs/images/cosmic_bowling.png" alt="Cosmic Bowling" width="400"> <img src="docs/images/sunset.png" alt="Joe's sunset stage" width="400">
+<img src="docs/images/raiden.png" alt="Against Raiden" width="400"> <img src="docs/images/geese.png" alt="The final fight with Geese" width="400">
+</div>
+
+## The game
+
+*Fatal Fury: Wild Ambition* (*Garou Densetsu: Wild Ambition* in Japan) is SNK's 1998 retelling of the first
+Fatal Fury on the Hyper Neo Geo 64 board, the series' first fully 3D game: Terry Bogard, Andy Bogard and Joe
+Higashi enter the King of Fighters tournament in Southtown to take on Geese Howard. Twelve fighters, a sidestep
+into the background or the foreground, an arcade mode ending in Geese Tower, and an ending for every fighter.
+
+<div align="center">
+<img src="docs/images/title.png" alt="The title screen" width="400"> <img src="docs/images/select.png" alt="The select screen" width="400">
+</div>
+
+## What you need
+
+- 64-bit Windows 10 or 11.
+- A graphics card with Direct3D 11.
+- Your own `fatfurwa.zip` and `hng64.zip` (see the note at the top).
+- About 500 MB of free disk space while installing. The installed game takes about 250 MB.
+- A keyboard, or Xbox-style (XInput) controllers.
 
 ## Install
 
-1. Unzip `ReFury-Setup.zip` anywhere and run `Setup.exe`.
-2. Choose your `fatfurwa.zip` and `hng64.zip` and where to install, then press **Install**.
+1. Download **`ReFury-Setup.zip`** from the [latest release](../../releases) and unzip the whole folder anywhere.
+2. Run **`Setup.exe`**.
+3. Choose your `fatfurwa.zip` and `hng64.zip` and where to install, then press **Install**.
 
-Setup checks the ROMs by checksum, builds the game on your PC and adds shortcuts. Nothing is downloaded.
+Setup checks the ROMs, builds the game from them on your PC and adds desktop and Start menu shortcuts. It
+takes a minute or two. No administrator rights are needed and nothing is downloaded: everything Setup uses
+is in the folder you unzipped, which you can delete afterwards. Setup also makes the game's icon (Terry) from
+your own ROMs, so the download holds none of the game's artwork.
+
+Any MAME version's sets work as long as they are complete: Setup finds the files it needs by checksum,
+whatever they are named. `hng64.zip` must include the I/O board file `tmp87ph40an.bin`.
+
+> [!NOTE]
+> Setup isn't code-signed, so Windows may show **"Windows protected your PC"**. Choose **More info**, then
+> **Run anyway**. If your antivirus blocks `Setup.exe`, that is an automatic guess about new, unsigned
+> programs: allow it in the antivirus's history list and run Setup again.
+
+### Updating
+
+Download the new `ReFury-Setup.zip` and install into the same folder as before. Your settings, controls and
+the arcade's saved records are kept.
+
+### Uninstalling
+
+**Windows Settings → Apps → ReFury → Uninstall**, or run `Uninstall.exe` in the install folder. It asks
+whether to keep your settings, and removes only the game's own files.
+
+## How to play
+
+1. Start the game from its shortcut. It boots like the arcade machine, into the intro and the title.
+2. **Insert a coin**, then press **Start**. With **Free play** on (menu, Game page), Start alone is enough.
+3. Pick your fighter and fight. A second player can join at any time with their own coin and Start.
+
+The cabinet has a stick and four buttons: **A** punch, **B** kick, **C** strong attack, and **D**, which with
+the stick up or down sidesteps into the background or the foreground. The game's own **How to play** demo,
+before the select screen, shows the basics.
+
+## Controls
+
+### Controllers
+
+The first controller connected is player 1, the second player 2.
+
+| | Standard (default) | Neo Geo pad |
+|---|---|---|
+| Move | Left stick or D-pad | Left stick or D-pad |
+| A (punch) | X | A |
+| B (kick) | A | B |
+| C (strong attack) | Y | X |
+| D (sidestep, with the stick) | B or RB | Y |
+| Start / insert coin | Start / Back | Start / Back |
+| Menu | Back + Start | Back + Start |
+
+**Step buttons** (optional, off by default): menu, **Controls → Show: Step buttons**, then switch them on.
+Two extra controls, **Step into background** (LB by default) and **Step into foreground** (LT), each press D
+with the stick up or down for you. D itself still works. They can go on any button or key.
+
+<img src="docs/images/controls.png" alt="The Controls page, showing the step buttons" width="420" align="right">
+
+### Keyboard
+
+| | Player 1 | Player 2 |
+|---|---|---|
+| Move | Arrow keys | R F D G |
+| A / B / C / D | Z / X / C / V | A / S / Q / W |
+| Start / insert coin | 1 / 5 | 2 / 6 |
+| Menu | Tab or Esc | |
+
+### Changing controls
+
+On the menu's Controls page, choose **Player** and the control, and press Enter (A on a controller). Press a
+controller button to add it (again to take it off; up to three per control), or a key to make it the keyboard
+key. Esc closes the box. **Restore defaults** puts both players back on the original keys and the Standard
+scheme.
+
+<br clear="right">
+
+## Widescreen
+
+<img src="docs/images/widescreen.png" alt="The Widescreen page" width="420" align="right">
+
+Set **Display → Picture shape** to **Widescreen** (it needs Enhanced graphics). Fights then fill a 16:9 screen
+and show more of each arena; screens the arcade drew for 4:3 only (the title, the select screen, the intro's
+letterboxed scenes) stay 4:3 in the middle. The **Widescreen** page has:
+
+- **Health bars**: where the arcade put them, or at the screen edges.
+- **Full-screen pictures**: how full-screen 2D effects in fights are widened.
+- **Sides outside fights**: black, or a darkened, blurred copy of the picture.
+
+<br clear="right">
+
+## The menu
+
+<img src="docs/images/menu.png" alt="The pause menu's Game page" width="420" align="right">
+
+Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
+is open. Behind it is one of the fighters' select-screen pictures, made from your ROMs.
+
+| | Mouse | Controller | Keyboard |
+|---|---|---|---|
+| Move | Point at a row (or the wheel) | D-pad or stick | Arrow keys |
+| Choose / change | Click (‹ › step a value back and forth) | A | Enter |
+| Back | Right click | B | Esc |
+| Switch pages | Click the page's name | LB / RB | Q / E |
+| Close | Right click | Start | Tab |
+
+<br clear="right">
+
+| Page | What's there |
+|---|---|
+| **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter, frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter |
+| **Widescreen** | Health bars, full-screen pictures, sides outside fights |
+| **Audio** | Volume, mute |
+| **Controls** | Controller schemes, keys and buttons for each player, step buttons, sticks, dead zone, restore defaults |
+| **Game** | Free play, region, language, Unlock Li Xiangfei |
+| **Rules** | The arcade's fight settings (below) |
+| **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
+| **System** | Resume, the arcade's operator menu, restart, quit |
+
+| Key | Does |
+|---|---|
+| Alt+Enter or F11 | Window / full screen |
+| F9 | Enhanced graphics on / off |
+| F2 | The arcade's Test button (operator menu) |
+| 9 | The arcade's Service button |
+
+## Arcade settings
+
+The arcade machine had an operator's menu for the owner of the cabinet. ReFury puts its settings on the pause
+menu's **Game** and **Rules** pages and keeps them in the arcade's own save memory, so they agree with the
+original menu (still there: System page, or F2).
+
+- **Free play**: Start alone begins a game.
+- **Region**: Japan, USA, World or Korea: which of the board's BIOS chips to use (the warning screen, the
+  copyright line). Applies after a restart. New installs start on USA.
+- **Language**: English or Japanese.
+- **Unlock Li Xiangfei**: the hidden fighter on the select screen (at the left of the bottom row). Never
+  written to the arcade's save memory.
+- **Difficulty**, **timer speed**, **damage** (against the CPU and in versus), **rounds to win** (against the
+  CPU and in versus), **event mode** (for tournaments), **violence** (on by default; the Korea region always
+  has it off, as the arcade does), **sound in the title demo**.
+
+## Playing online (experimental)
+
+**This part is experimental.** It has been tested with two copies of the game on one PC, through simulated
+slow and unreliable connections (up to 120 ms and 5% of packets lost, including long runs through whole
+fights), and the two stayed in step every time. It has not yet been played between two real PCs. It connects
+the two players' PCs directly: there is no server, lobby or matchmaking.
+
+Two players, each on their own PC with their own copy. One hosts and is player 1; the other joins and is
+player 2. Each plays with their own Player 1 controls: keys or first controller.
+
+1. **Host:** open the menu, go to **Online**, choose **Host a game**. The game restarts and shows a waiting
+   screen with your address.
+2. **Joiner:** on the Online page choose **Address to join**, type the host's address (Enter to start typing,
+   Ctrl+V pastes), then **Join a game**.
+3. The game starts from power on for both of you, with the host's settings (the Xiangfei unlock included).
+   Free play on the host saves putting in coins.
+
+- **Same network:** the joiner types the address the host's waiting screen shows.
+- **Over the internet:** the host's router must forward **UDP port 7600** to the host's PC, or both players use
+  a virtual-LAN tool such as Tailscale, ZeroTier or Radmin VPN.
+- **Windows Firewall** asks the first time you host. Choose Allow.
+- **Both players need the same region**, the same ROM sets and the same version of ReFury.
+- **Input delay** (Online page, the host's choice): 2 suits most connections. Raise it if the picture often
+  jumps.
+
+<details>
+<summary><b>How it works, briefly</b></summary>
+
+Both copies run the whole game from power on with the same settings, and send each other only what each
+player presses. Each plays your own presses a couple of frames late (the input delay), which is usually
+enough for the other player's to arrive in time. When they are late, the game carries on with a guess; if the
+guess was wrong, it goes back to its saved state from that moment (the whole machine, the sound board
+included) and replays the frames since, in a few thousandths of a second. That is "rollback". Every second
+the two copies compare a fingerprint of the game's memory, to be sure they are still playing the same game.
+</details>
+
+## Your files
+
+The game keeps everything in its install folder. It sends nothing over the internet except, in an online
+game, your controls to the other player.
+
+| File | What it is |
+|---|---|
+| `settings.ini` | The pause menu's settings |
+| `controls.ini` | Keys, controller buttons and schemes. It can be edited by hand; the comments at its top explain it |
+| `nvram.bin` | The arcade's own save memory: operator settings and high scores |
+| `menu_art.png` | Optional: put your own picture here to use it behind the pause menu |
+| `fatfurwa.log` | What happened in the last run. `fatfurwa.old.log` is the run before |
+| `setup.log` | What Setup did |
+
+To start completely fresh, delete `settings.ini`, `controls.ini` and `nvram.bin` while the game is closed.
+
+## Troubleshooting
+
+<details>
+<summary><b>Setup says a ROM file is missing or wrong.</b></summary>
+
+Setup names the file. Both sets must be complete, and `hng64.zip` must include the I/O board file
+`tmp87ph40an.bin` (older MAME sets don't have it).
+</details>
+
+<details>
+<summary><b>Widescreen doesn't change anything.</b></summary>
+
+Widescreen needs **Enhanced graphics** (Display page, or F9). Only fights are widened; the title, select and
+intro screens stay 4:3.
+</details>
+
+<details>
+<summary><b>The picture looks wrong.</b></summary>
+
+Press **F9** to switch between Enhanced and Original graphics. If Original is right and Enhanced is not,
+update your graphics driver, and please report it with `fatfurwa.log`.
+</details>
+
+<details>
+<summary><b>The game runs slowly.</b></summary>
+
+Set **Quality** to Auto or Performance (Display page).
+</details>
+
+<details>
+<summary><b>No sound.</b></summary>
+
+Check Volume and Mute on the Audio page, and which device Windows is playing to.
+</details>
+
+If something else goes wrong, please [open an issue](../../issues) and attach `fatfurwa.log` from the install
+folder, and `setup.log` if the problem was with installing. For an online problem, the logs from both players
+help.
+
+## Known gaps
+
+- Not yet compared frame by frame with a real arcade board; reports of anything that looks or sounds wrong are
+  welcome.
+- Online play is experimental (see the top), for two players, and connects directly (no lobby).
+- In widescreen, the CREDITS counters sit at the arcade's 4:3 places until a round's health bars appear.
+- The PlayStation version's extras (its arranged soundtrack, Duck King and Mr. Karate) are not included.
+- Setup is not code-signed. Windows only.
 
 ## For developers
 
 - [docs/DEVELOPING.md](docs/DEVELOPING.md): building from source, the tools, the test options.
-- [NOTES.md](NOTES.md): the working diary.
+- [NOTES.md](NOTES.md): the working diary. It records what was found in the game and the hardware, and why
+  things are the way they are.
 
-## Credits
+## About and credits
+
+ReFury is made the same way as [ReBuriki](https://github.com/QuietClubGames/ReBuriki),
+[ReBusters 2nd](https://github.com/QuietClubGames/ReBusters2nd) and ReSho 64: the arcade program is translated
+into a native Windows program (a *static recompilation*), and portable code stands in for the arcade hardware.
 
 Made with Claude, Anthropic's AI model. It stands on [MAME](https://www.mamedev.org/) and its Hyper Neo Geo 64
 driver (the hardware code is ported from it), [N64Recomp](https://github.com/N64Recomp/N64Recomp) by Wiseguy,
-[ReBuriki](https://github.com/QuietClubGames/ReBuriki), ReSho 64 and
-[ReLayer](https://github.com/QuietClubGames/ReLayer). Licences: [LICENSE.md](LICENSE.md).
+[ReBuriki](https://github.com/QuietClubGames/ReBuriki) and [ReLayer](https://github.com/QuietClubGames/ReLayer).
+Licences: [LICENSE.md](LICENSE.md).
 
 <sub>A fan project, not affiliated with or endorsed by SNK. Fatal Fury, Garou Densetsu and Hyper Neo Geo 64
 are trademarks of their owners.</sub>

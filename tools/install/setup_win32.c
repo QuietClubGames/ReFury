@@ -46,19 +46,20 @@
 #define APP_TITLE P_PRODUCT L" Setup"
 #define UNINSTALL_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" P_PRODUCT
 
-/* the pause menu's colours */
-#define C_BG      RGB(0x12, 0x13, 0x1A)
-#define C_FIELD   RGB(0x1C, 0x1E, 0x29)
-#define C_BORDER  RGB(0x36, 0x39, 0x49)
-#define C_BUTTON  RGB(0x27, 0x2A, 0x38)
-#define C_PRESSED RGB(0x1F, 0x21, 0x2D)
-#define C_TEXT    RGB(0xEC, 0xED, 0xF1)
-#define C_DIM     RGB(0x8E, 0x91, 0x9E)
-#define C_OFF     RGB(0x5C, 0x5F, 0x6C)
-#define C_GOLD    RGB(0xE8, 0xB6, 0x4C)
-#define C_GOLD_LO RGB(0xC2, 0x96, 0x38)
-#define C_ERROR   RGB(0xF0, 0x70, 0x68)
-#define C_ON_GOLD RGB(0x15, 0x16, 0x1B)
+/* ReFury's colours: warm dark browns and an orange accent, taken from the Terry artwork down the right-hand side
+ * (setup_art). (ReBuriki and ReSho 64 use cool greys with a gold accent; the names are kept.) */
+#define C_BG      RGB(0x1A, 0x11, 0x0D)
+#define C_FIELD   RGB(0x27, 0x1A, 0x13)
+#define C_BORDER  RGB(0x4B, 0x31, 0x24)
+#define C_BUTTON  RGB(0x34, 0x23, 0x1A)
+#define C_PRESSED RGB(0x2A, 0x1C, 0x15)
+#define C_TEXT    RGB(0xF6, 0xEC, 0xE4)
+#define C_DIM     RGB(0xAB, 0x96, 0x89)
+#define C_OFF     RGB(0x70, 0x5D, 0x53)
+#define C_GOLD    RGB(0xF2, 0x7B, 0x2B)
+#define C_GOLD_LO RGB(0xC9, 0x5B, 0x19)
+#define C_ERROR   RGB(0xFF, 0x86, 0x74)
+#define C_ON_GOLD RGB(0x1A, 0x10, 0x0A)
 
 enum { ID_ROM = 100, ID_ROM_BROWSE, ID_DEST, ID_DEST_BROWSE, ID_DESKTOP, ID_STARTMENU, ID_GO, ID_CANCEL, ID_BIOS,
        ID_BIOS_BROWSE };
@@ -174,17 +175,17 @@ static HBITMAP make_background(int w, int h) {
     if (aw > 0 && aw <= w) {
         UINT iw, ih;
         if (load_art(&iw, &ih, NULL, 0, 0)) {
-            /* cover aw x h: scale to the height, or to the width if that leaves a gap, and centre the crop */
+            /* cover aw x h: scale to the height, or to the width if that leaves a gap; centred across, from the top */
             int sw = (int)((double)h * iw / ih + 0.5), sh = h;
             if (sw < aw) { sw = aw; sh = (int)((double)aw * ih / iw + 0.5); }
             art = malloc((size_t)sw * sh * 4);
             if (art && load_art(&iw, &ih, art, sw, sh)) {
-                int ox = (sw - aw) / 2, oy = (sh - h) / 4, x0 = w - aw;
+                int ox = (sw - aw) / 2, oy = 0, x0 = w - aw;   /* from the top: Terry's cap */
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < aw; x++) {
                         /* how much of the picture shows: 0 at its left edge, rising smoothly, a little less
                          * towards the bottom where the buttons' row ends */
-                        float t = (float)x / (float)aw, k = t < 0.5f ? t / 0.5f : 1.0f;
+                        float t = (float)x / (float)aw, k = t < 0.68f ? t / 0.68f : 1.0f;   /* a long fade: it hides the SNK logo of the flipped picture */
                         k = k * k * (3 - 2 * k) * 0.80f * (1.0f - 0.30f * (float)y / (float)h);
                         uint32_t c = art[(y + oy) * sw + x + ox];
                         int r = (int)(((c >> 16) & 255) * k + br * (1 - k)), g = (int)(((c >> 8) & 255) * k + bg * (1 - k)),

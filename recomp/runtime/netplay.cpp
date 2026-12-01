@@ -43,6 +43,7 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <memory>
 
 namespace {
 
@@ -59,7 +60,13 @@ bool is_wait_sp(uint32_t sp) { for (uint32_t w : WAIT_SPS) if (sp == w) return t
 constexpr int MAX_PRED = 8;                 // frames played on a guess, at most
 constexpr int RING = 12;                    // saved states kept
 constexpr uint32_t HIST = 1024;             // frames of controls remembered (a power of two)
-constexpr uint32_t CHECK_EVERY = 60;        // frames between the two games comparing their memory
+// Frames between the two games comparing their memory: 60, or FATFURWA_NET_CHECK_EVERY (tests: 1 finds the first
+// frame they differ on).
+uint32_t check_every() {
+    static const uint32_t v = [] { const char* e = getenv("FATFURWA_NET_CHECK_EVERY"); int k = e ? atoi(e) : 0; return k > 0 ? (uint32_t)k : 60u; }();
+    return v;
+}
+#define CHECK_EVERY check_every()
 constexpr double FRAME_MS = 1000.0 / FRAME_HZ; // the arcade's frame (product.h)
 constexpr double TIMEOUT_MS = 10000;
 constexpr uint32_t NVRAM_PHYS = 0x1F800000, NVRAM_SIZE = 0x4000;
@@ -139,7 +146,16 @@ template <class T> T make(uint8_t type) { T t; memset(&t, 0, sizeof t); t.h.magi
 // ---------------------------------------------------------------- the session
 // A saved state: the large memory areas (pagestate.h: only the pages that changed are copied) and
 // everything else (savestate.h).
-struct Slot { uint32_t frame = 0; bool valid = false; const void* site = nullptr; uint32_t sp = 0; PageCopy pages; std::vector<uint8_t> buf; };
+// The native side of a saved state: the CPU's registers where it was taken (save_slot) and the game's part of
+// the native stack, from there up to run_game's frame. With them a rollback carries on exactly where the state
+// was taken, under that frame's own chain of recompiled functions (see rollback).
+struct alignas(16) NativeContext { CONTEXT c; };
+struct Slot {
+    uint32_t frame = 0; bool valid = false; const void* site = nullptr; uint32_t sp = 0; PageCopy pages; std::vector<uint8_t> buf;
+    std::unique_ptr<NativeContext> native_ctx = std::make_unique<NativeContext>();
+    std::vector<uint8_t> native_stack;
+    uintptr_t native_lo = 0;
+};
 
 struct Net {
     bool active = false, host = false, replaying = false, peer_left = false;
@@ -324,6 +340,22 @@ Slot* newest_at_or_before(uint32_t limit, const void* site, uint32_t sp = 0) {
     return best;
 }
 
+// ---- the native stack (see NativeContext) ----
+uintptr_t g_stack_top = 0;                        // run_game's frame (netplay_set_stack_top)
+alignas(16) CONTEXT g_resume;                     // where a rollback carries on
+volatile bool g_resuming = false;                 // set just before carrying on there
+const uint8_t* g_copy_from = nullptr;
+uint8_t* g_copy_to = nullptr;
+size_t g_copy_len = 0;
+alignas(16) uint8_t g_scratch_stack[1 << 16];     // the stack the native stack is put back from
+
+// Runs on g_scratch_stack: puts the saved native stack back in place and carries on where it was saved.
+__attribute__((noinline, noreturn)) void put_stack_back() {
+    memcpy(g_copy_to, g_copy_from, g_copy_len);
+    RtlRestoreContext(&g_resume, nullptr);
+    __builtin_unreachable();
+}
+
 void save_slot(uint32_t frame, const void* site, void* ctx) {
     // Replace an unused state or the oldest, but never the one a rollback would start from.
     const Slot* keep = newest_at_or_before(n.wrong_from ? n.wrong_from : n.remote_have + 1, nullptr);
@@ -341,6 +373,13 @@ void save_slot(uint32_t frame, const void* site, void* ctx) {
     savestate_machine(io, ctx);
     victim->buf.resize(io.pos);
     victim->frame = frame; victim->site = site; victim->sp = (uint32_t)((recomp_context*)ctx)->r29; victim->valid = true;
+    // The native side. A rollback to this state comes back out of RtlCaptureContext a second time, with this
+    // stack and these registers, and simply returns: the frame then ends as it did the first time.
+    Slot* const v = victim;
+    RtlCaptureContext(&v->native_ctx->c);
+    if (g_resuming) { g_resuming = false; return; }
+    v->native_lo = (uintptr_t)v->native_ctx->c.Rsp;
+    v->native_stack.assign((const uint8_t*)v->native_lo, (const uint8_t*)g_stack_top);
     n.saves++; n.save_ms += now_ms() - t;
     // Fingerprint of main RAM (the first thing in a state) every CHECK_EVERY frames, once the frame is
     // settled: see run_checks().
@@ -353,7 +392,31 @@ void run_checks() {
         if (!s.valid || s.frame % CHECK_EVERY || s.frame <= n.last_check) continue;
         if (s.frame > n.remote_have + 1 || (n.wrong_from && n.wrong_from < s.frame)) continue;
         n.last_check = s.frame;
-        n.mine[n.mine_n++ % 16] = {s.frame, ram_fingerprint(s.pages.data.empty() ? s.buf.data() : s.pages.data.data())};   // main RAM comes first
+        const uint8_t* ram = s.pages.data.empty() ? s.buf.data() : s.pages.data.data();   // main RAM comes first
+        n.mine[n.mine_n++ % 16] = {s.frame, ram_fingerprint(ram)};
+        // Tests: FATFURWA_NET_DUMP=dir:from-to saves the first 1 MB of main RAM of each checked (settled) frame in
+        // that range as dir/net_NNNNN.bin, byte-swapped to the game's order (address A at offset A).
+        static std::string dump_dir;
+        static uint32_t dump_from = 1, dump_to = 0;
+        static bool dump_parsed = false;
+        if (!dump_parsed) {
+            dump_parsed = true;
+            if (const char* e = getenv("FATFURWA_NET_DUMP")) {
+                const std::string t = e;
+                const size_t c = t.rfind(':');
+                if (c != std::string::npos && sscanf(t.c_str() + c + 1, "%u-%u", &dump_from, &dump_to) == 2) dump_dir = t.substr(0, c);
+            }
+        }
+        if (!dump_dir.empty() && s.frame >= dump_from && s.frame <= dump_to) {
+            char path[512];
+            snprintf(path, sizeof path, "%s/net_%05u.bin", dump_dir.c_str(), s.frame);
+            if (FILE* f = fopen(path, "wb")) {
+                std::vector<uint8_t> be(0x100000);
+                for (size_t i = 0; i < be.size(); i++) be[i] = ram[i ^ 3];
+                fwrite(be.data(), 1, be.size(), f);
+                fclose(f);
+            }
+        }
         compare_checks();
     }
 }
@@ -382,7 +445,21 @@ void rollback(Slot* s, void* ctx, uint32_t now_frame) {
     n.replaying = true;
     n.replay_until = now_frame;
     n.wrong_from = 0;
-    set_inputs(s->frame);
+    // Carry on where the state was saved (in save_slot, at the end of frame s->frame), with its native stack
+    // and registers: the frames since then are played again under their own chain of recompiled functions,
+    // whatever chain this boundary is in. (Before, a state could only be used from a boundary with the same
+    // code site, stack depth and call chain, and a guess made during a screen change could never be put
+    // right: NOTES.md, "online test failure".) The stack is copied back from a scratch stack, as the copy
+    // overwrites the one this code runs on.
+    fe_stall_end();
+    g_resume = s->native_ctx->c;
+    g_copy_from = s->native_stack.data();
+    g_copy_to = (uint8_t*)s->native_lo;
+    g_copy_len = s->native_stack.size();
+    g_resuming = true;
+    const uintptr_t top = (((uintptr_t)(g_scratch_stack + sizeof g_scratch_stack)) & ~(uintptr_t)15) - 64;
+    __asm__ volatile("movq %0, %%rsp\n\tcallq *%1" : : "r"(top), "r"(&put_stack_back) : "memory");
+    __builtin_unreachable();
 }
 
 // Keep to the arcade's frame rate when there is no window doing it, and let the other side catch up when
@@ -422,12 +499,14 @@ bool netplay_active(void) { return n.active; }
 bool netplay_replaying(void) { return n.replaying; }
 bool netplay_is_host(void) { return n.host; }
 int64_t netplay_clock(uint32_t frame) { return n.clock + (int64_t)(frame / 60); }
+void netplay_set_stack_top(void* top) { g_stack_top = (uintptr_t)top; }
 void netplay_frame_inputs(uint16_t bits[2]) { bits[0] = n.frame_in[0]; bits[1] = n.frame_in[1]; }
 
 void netplay_sound_command(uint32_t latch) {
     if (!n.active) return;
     const uint32_t frame = hw_frame_number();
     if (!n.replaying) { n.sounds++; tell(frame, latch); return; }
+    if (!savestate_without_sound()) return;           // the board is in the replay and was given it there
     auto it = std::find(n.pool.begin(), n.pool.end(), latch);
     if (it != n.pool.end()) n.pool.erase(it);          // the board had this one the first time
     else n.late.push_back({frame, latch});
@@ -626,7 +705,12 @@ bool netplay_start(const NetplayOptions& opt, const char** error) {
     n.local_have = n.remote_have = n.peer_ack = (uint32_t)n.delay;   // frames 1..delay: nothing pressed, by agreement
     n.last_recv = now_ms();
     n.active = true;
-    savestate_set_without_sound(true);
+    // The sound board is part of the saved states and runs in replays (its audio from them is dropped). ReBuriki
+    // leaves it out, as that game never looks at its replies; this one does: its sound-sending routine
+    // (func_8000A2D8) reads the board's status and holds a sound back when the board looks busy, and keeps the
+    // reply. With the board left out, a replayed frame saw the board as it was after the frames it had already
+    // played, and the two players' games went OUT OF STEP for good (NOTES.md, "online test failure").
+    savestate_set_without_sound(false);
     savestate_set_pages_separate(true);
     atexit(finish);
     fprintf(stderr, "[netplay] connected: %s, input delay %d frames\n", n.host ? "hosting (player 1)" : "joined (player 2)", n.delay);
@@ -635,8 +719,9 @@ bool netplay_start(const NetplayOptions& opt, const char** error) {
     return true;
 }
 
-void netplay_frame(void* ctx, const void* site, bool in_irq) {
+void netplay_frame(void* ctx, const void* where, bool in_irq) {
     if (!n.active) return;
+    const void* site = where;
     const uint32_t frame = hw_frame_number();
     const uint32_t sp = (uint32_t)((recomp_context*)ctx)->r29;
     const bool saveable = !in_irq && is_wait_sp(sp);
@@ -659,8 +744,17 @@ void netplay_frame(void* ctx, const void* site, bool in_irq) {
         n.replay_worst = std::max(n.replay_worst, took);
     }
 
+    // Tests (netplay_test.py sets FATFURWA_NET_PROGRESS): a line every 600 frames, and one every 5 s of a long
+    // wait, written out at once, so a copy the test has to stop still shows how far it got and what it waited for.
+    static const bool progress = getenv("FATFURWA_NET_PROGRESS") != nullptr;
     if (n.sampled < frame) {                           // first time at this boundary: our controls, for frame + delay
         n.sampled = frame;
+        if (progress && frame % 600 == 0) {
+            fprintf(stderr, "[netplay] frame %u at %.1f s: %u rollbacks, %u replayed, waited %u times (%.0f ms), "
+                            "remote has %u, ping %.0f ms\n", frame, now_ms() / 1000.0, n.rollbacks, n.replayed, n.waits,
+                    n.wait_ms, n.remote_have, n.rtt);
+            fflush(stderr);
+        }
         pace(frame);
         const uint16_t bits = input_read_local();
         for (uint32_t f = n.local_have + 1; f <= frame + (uint32_t)n.delay; f++) n.local[f % HIST] = bits;
@@ -678,8 +772,8 @@ void netplay_frame(void* ctx, const void* site, bool in_irq) {
         // A wrong guess: put the machine back and play the frames again. Only where this boundary and the
         // saved one ended at the same place in the game's code; otherwise carry on and try at the next.
         if (n.wrong_from && n.wrong_from < frame) {
-            Slot* s = saveable ? newest_at_or_before(n.wrong_from, site, sp) : nullptr;
-            if (s) { rollback(s, ctx, frame); break; }
+            // (any state will do: a rollback brings its own native stack, see rollback)
+            if (Slot* s = newest_at_or_before(n.wrong_from, nullptr)) rollback(s, ctx, frame);   // does not return
             if (!told) { told = true; n.postponed++; }
         }
         if (last) {
@@ -694,11 +788,23 @@ void netplay_frame(void* ctx, const void* site, bool in_irq) {
         } else {
             if (n.peer_left) stop("The other player left the game.");
             if (frame <= n.remote_have) break;                                   // the real controls are here
-            const bool anchor = (saveable && frame <= n.remote_have + 1) || newest_at_or_before(n.remote_have + 1, nullptr);
+            // Play on with a guess when a state to roll back to is kept (any: a rollback brings its own native
+            // stack, so it works from whatever place in the game's code this frame ended at).
+            const bool anchor = frame <= n.remote_have + 1 || newest_at_or_before(n.remote_have + 1, nullptr);
             if (anchor && frame - n.remote_have <= (uint32_t)MAX_PRED) break;     // play on with a guess
         }
         waited = true;
         const double t = now_ms();
+        if (progress && t - t0 > 5000) {                // tests: say what a long wait is waiting for
+            static double said = 0;
+            if (t - said > 5000) {
+                said = t;
+                fprintf(stderr, "[netplay] frame %u waiting %.0f s: remote has %u, wrong from %u, peer ack %u, peer left %d, "
+                                "saveable %d, last %d\n", frame, (t - t0) / 1000.0, n.remote_have, n.wrong_from, n.peer_ack,
+                        (int)n.peer_left, (int)saveable, (int)last);
+                fflush(stderr);
+            }
+        }
         if (t - resent > 8) { send_inputs(frame); resent = t; }
         if (t - n.last_recv > TIMEOUT_MS) stop("The connection to the other player was lost.");
         if (t - t0 > 400 && !last) fe_stall_frame("Waiting for the other player");   // long enough to be worth saying

@@ -7,6 +7,7 @@
 // several controller buttons per control, a switch for each stick, and ready-made controller schemes.
 #include "fe_internal.h"
 #include "frontend.h"
+#include "settings.h"
 #include "../hw.h"
 #include "../product.h"
 #include <cctype>
@@ -195,7 +196,8 @@ struct Bindings {
     float deadzone;            // sticks, 0..1 of full deflection
 };
 static Bindings g_b;
-static const char* k_fb_names[FB_COUNT] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "coin"};
+static const char* k_fb_names[FB_COUNT] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "coin",
+                                            "step_back", "step_front"};
 static const char* const k_scheme_names[SCHEME_COUNT] = {"standard", "neogeo", "custom"};
 static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
 
@@ -206,9 +208,12 @@ static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
 static const PadLayout k_presets[SCHEME_CUSTOM] = {
     // Standard: punch on X, kick on A, strong attack on Y, D on B and on the right bumper (easy to hold while
     // moving).
-    {{DPAD, S(SRC_X), S(SRC_A), S(SRC_Y), S(SRC_B) | S(SRC_RB), S(SRC_START), S(SRC_BACK)}, {ROLE_STICK, ROLE_OFF}},
+    {{DPAD, S(SRC_X), S(SRC_A), S(SRC_Y), S(SRC_B) | S(SRC_RB), S(SRC_START), S(SRC_BACK), S(SRC_LB), S(SRC_LT)},
+     {ROLE_STICK, ROLE_OFF}},
     // Neo Geo pad: the four buttons where a Neo Geo controller has them (A bottom, B right, C left, D top).
-    {{DPAD, S(SRC_A), S(SRC_B), S(SRC_X), S(SRC_Y), S(SRC_START), S(SRC_BACK)}, {ROLE_STICK, ROLE_OFF}},
+    {{DPAD, S(SRC_A), S(SRC_B), S(SRC_X), S(SRC_Y), S(SRC_START), S(SRC_BACK), S(SRC_LB), S(SRC_LT)},
+     {ROLE_STICK, ROLE_OFF}},
+    // (both: the step buttons, when switched on, on LB (into the background) and LT (into the foreground))
 };
 #undef DPAD
 #undef S
@@ -321,7 +326,8 @@ static void save(const Bindings* b, const char* path) {
                "# Controller buttons: A B X Y LB RB LT RT START BACK LS RS DUP DDOWN DLEFT DRIGHT NONE;\n"
                "#   several can share one control: p1_d_pad = B RB. A key or button can be on several controls.\n"
                "# a b c d are the cabinet's four buttons: punch, kick, strong attack, and D (with the stick: move\n"
-               "#   into the background or the foreground).\n"
+               "#   into the background or the foreground). step_back / step_front: D with up / down in one press,\n"
+               "#   when the menu's Controls > Step buttons is on (settings.ini: step_buttons = 1).\n"
                "# scheme: standard, neogeo or custom. The _pad and _stick lines are the custom layout.\n"
                "# left_stick / right_stick: stick (it is the arcade stick) or off.\n"
                "# Fixed: Esc / Tab menu, F2 Test, 9 Service, F11 or Alt+Enter full screen.\n\n");
@@ -440,7 +446,7 @@ static void test_hold(bool* raw, int16_t* lx, int16_t* rx) {
     for (const char* p = spec; *p;) {
         unsigned f0 = 0, f1 = 0;
         char name[16] = {0};
-        if (sscanf(p, "%u-%u:%15[a-z0-9+-]", &f0, &f1, name) == 3 && frame >= f0 && frame < f1) {
+        if (sscanf(p, "%u-%u:%15[a-z0-9_+-]", &f0, &f1, name) == 3 && frame >= f0 && frame < f1) {
             for (int i = 0; i < FB_COUNT; i++) if (!strcmp(name, k_fb_names[i])) raw[i] = true;
             if (!strcmp(name, "lsx-")) *lx = -32767;
             if (!strcmp(name, "lsx+")) *lx = 32767;
@@ -479,7 +485,15 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
             int16_t sy[2] = {pad ? pad->ly : (int16_t)0, pad ? pad->ry : (int16_t)0};
             if (pl == 0) test_hold(raw[0], &sx[0], &sx[1]);
             pad_bits(layout(pl), pad ? held_sources(pad) : 0, sx, sy, raw[pl]);
-            for (int i = 0; i < FB_COUNT; i++) p[pl][i] = raw[pl][i];
+            // The step buttons (Controls > Step buttons): D with the stick up or down in one press. The game only
+            // sees its own controls, so online play needs nothing for this.
+            if (g_settings.step_buttons && (raw[pl][FB_STEP_BACK] || raw[pl][FB_STEP_FRONT])) {
+                const bool back = raw[pl][FB_STEP_BACK];
+                raw[pl][FB_B4] = true;
+                raw[pl][FB_UP] = back;
+                raw[pl][FB_DOWN] = !back;
+            }
+            for (int i = 0; i < FB_ARCADE; i++) p[pl][i] = raw[pl][i];
         }
     }
     if (g_test_pulse > 0) { g_test_pulse--; *test = true; }

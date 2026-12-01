@@ -610,6 +610,212 @@ slides in from beyond the left edge, ROUND 1, the red flash before FIGHT (whole 
 fight's full-screen 2D was found cut at the old edges. The CREDITS counts stay at the 4:3 places until the
 health bars appear, then move out with them (left as it is).
 
+## 2026-11-28: leaving the operator menu
+
+ReSho 64 found that EXIT on its Test menu's main page jumps to the BIOS start (0xBFC00000, a power-on
+reset), which the recomp didn't have, so it stopped with "indirect call to BFC00000" (fixed there in
+`get_function`). ReBuriki has reports of a black screen with the sound still playing after leaving the menu.
+
+**This game doesn't do that.** EXIT on the main page goes back to the game's own start-up inside the
+running program: the HYPER NEOGEO 64 logo within about 100 frames, the warning screen, the attract demo. No
+jump to the BIOS, no restart of the sound board (no second "cpu OFF" in the log), nothing new for the recomp
+to handle. The game code never jumps into the BIOS start at all: the only uses of 0xBFC0xxxx are reads of the
+BIOS's region bytes (`func_80039914`, 0xBFC04000/1). So `stubs.cpp` is unchanged.
+
+Checked headless, no window:
+- `tools/testmenu.py exit 7 300` (Test at 1500, seven downs to EXIT, A at frame 1890): exit 0, the save
+  memory as before, and the pictures go menu, black, logo, warning.
+- The same menu steps followed by the 5000-frame fingerprint script moved 1900 frames later, 7000 frames, Japan
+  and USA BIOS: back through the logo and warning (USA's parental advisory) to the attract demo, coin-up, the
+  select screen and a full fight (Andy vs. Tsugumi in Cosmic Bowling). No error, no hang.
+- Leaving through a page's EXIT and then the main menu's (how the Test menu saves; e.g. the `o_difficulty`
+  runs earlier) takes this same way back.
+- The clean-boot fingerprint is still A2E8033754231F52.
+
+Not tried with a window (the pause menu's "Arcade operator menu" only simulates the Test button, and the front
+end keeps no state about it, so nothing there waits for a reset).
+
+## 2026-11-30: the select screen in widescreen, and white flashes
+
+Found by the owner's first play test, both in a widescreen window.
+
+**The select screen counted as a fight.** The K.O. fix (2026-11-27) made any frame with the fight display on
+screen an arena scene, and `hud_on_screen` took a block at least 150 wide in the top band on each side as
+the health bars. The select screen's fighter pictures are blocks like that (208-256 wide, 128-160 tall, top
+at 48), so the select screen went "wide": the 3D grid behind it filled the wide picture while the 2D stayed
+4:3, and the bottom corners (the player boxes, CREDITS) were pushed out to the screen edges. The bars'
+frames are 208 x 32 (`FATFURWA_SPRITES`, fight frame 4900: two blocks of 13 x 2 tiles at y 40), so a block
+now has to be at most 64 tall too. The select screen is back to a clean 4:3; fights still go wide with the
+bars at the edges. (`FATFURWA_HUDWHY=1` lists the wide blocks the check looks at.)
+
+**White flashes.** Every full-screen flash is the "add" palette modifier (tcram 0x24 slot 0, 0x28 = bank 0
++ an RGB amount) rising to white and falling back: the boot logo (208-236), pressing start (3505-3548), the
+select screen's (3685, 3734, 3776), the white-out into the stage (3882-3916) and the fighters' intro after it
+in the scripted run (`FATFURWA_FADELOG=1` prints the registers per frame; the fade registers 0x18 / 0x1C stay
+at zero). What turns white is one 8-pixel tile of the front layer (layer 0, regs 08E0, not wrapping), blown up
+over the whole screen: tilemap columns 504-511 across the 512 screen columns (`FATFURWA_HIDE_TM=1` makes the
+flash go away; `FATFURWA_TMINFO`).
+
+- First try (same day, undone): on 4:3 screens, clear the black widescreen sides to the colour the modifier
+  gives black. The owner's play test: a flash going wide on a screen that is plainly 4:3 looks wrong.
+- The real fault was in the wide screens: in the sides the blown-up layer read the tiles next to its one, empty
+  on the left and filled on the right, so on the fighters' intro (3908-3913) the flash stopped at the old left
+  edge and the how-to-play fade-in had a dark strip on the left. Now a layer blown up 16 times or more across
+  (no wrapping, `incxx` <= 0x1000) reads its edge columns' pixels in the sides (`blown_up`,
+  `tilemap_draw_roz_core_line`). So a flash fills a wide screen edge to edge and stays inside a 4:3 one.
+
+Checked with pictures every 2-4 frames in a widescreen window: the whole attract intro, the scripted run to the
+first round, and two 16000-frame two-player fights (Terry vs. Terry and Terry vs. Andy, random buttons: ROUND,
+FIGHT, a time-out, a K.O., WINNER, the next stage's intro). `D:/tmp/edge_scan.py`-style check (a frame with
+lit sides where most rows step by more than 45 at the old 4:3 edge): it flags the old build's 3910 and 3913,
+and nothing in the new one.
+
+**The intro's letterbox bars.** At the end of the Terry close-up (frames 3725-3782) the letterbox bars are two
+sprites, each one 16x16 tile blown up 32 times across (sprite 0 at y -34, sprite 1 at y 402), fading from black
+to grey. The demo fight's arena is already switched on behind the close-up's white 3D backdrop, so the frame
+counted as an arena and went wide: white to the screen edges, the bars only in the middle, then back to 4:3
+for the title. Now (1) a sprite that is one tile blown up 16 times or more across over the whole 512 columns is
+drawn over the wide width too, and (2) a frame with such bars at both the top and the bottom
+(`letterbox_bars`) is not an arena. `FATFURWA_LETTERBOX=1` logs the frames: 784-3782 of the attract intro,
+none in either 16000-frame fight. The intro is now 4:3 from the first letterboxed shot to the title.
+
+Checked: fingerprint A2E8033754231F52; the edge scan of fight 1 again: nothing.
+**Online test:** `netplay_test.py --sim "40,10,2"` failed three times (host and joiner killed at the time
+limit, their logs empty as stderr is fully buffered on Windows), but the same three copies started by hand
+(offline, host, joiner) all finished: host fingerprint 09991FD3CEC763E1 = the offline copy's, memory the
+same 60 of 60. With `--no-solo` the pair finished in 95 s. So the game is fine and something in how the test
+starts its copies is not; not looked into yet.
+
+## 2026-11-30: step buttons (Controls > Show > Step buttons)
+
+This game has one button for the sidestep: D with the stick up or down (the "How to play" demo). Checked in a
+fight (input script, D + up / D + down pressed on the same frame at 5300): Terry rolls one way or the other and
+the 3D arena turns with him. The owner asked for one button for each way, as a switch.
+
+- Two more controls after the arcade's ten (`FB_STEP_BACK`, `FB_STEP_FRONT`; `FB_ARCADE` = 10 is what the game
+  is given). With `settings.ini` `step_buttons = 1` (off by default), holding one gives the game D and up (or
+  down), the stick's other vertical direction released. `fe_read_host` does it, so online play sends the arcade's
+  own controls and needs nothing new.
+- Defaults in both ready-made schemes: LB into the background, LT into the foreground (both free); no keyboard
+  keys. `controls.ini`: `p1_step_back_key / _pad`, `p1_step_front_key / _pad`.
+- The Controls page's "Show" has a third group, "Step buttons": the switch, and the two controls when it is on.
+- `FATFURWA_TEST_HOLD` names may now have an underscore (it read "step_back" as "step").
+
+Checked headless through the player's bindings (`FATFURWA_TEST_HOLD`, coin, start, pick, then the step at 5300,
+Terry vs. Toji): switch off = nothing happens, as with nothing pressed; on = the roll into the background or
+the foreground. The menu page pictured. Fingerprint A2E8033754231F52. Not tried with a real controller.
+
+## 2026-11-30: the game's icon (Terry)
+
+The owner asked for Terry (his cap) as the icon. Nothing from the ROMs can be shipped, so, as ReSho 64 does with
+its title logo, Setup makes it on the player's PC: after the new game passes its start-up test,
+`build_from_rom.py` (`make_rom_icon`) runs it once more, headless for 2 frames, with `FATFURWA_DUMP_ART` set,
+which saves the 12 select-screen pictures `menu_art.cpp` builds from the sprite ROMs. `tools/install/rom_art.py`
+(plain Python: Setup's Python has no imaging library) takes Terry's (`picture_06.bmp`, 254x284), cuts the
+128-pixel square at x 80, y -4 (his head and cap), lays it on a dark tile with rounded corners, makes 256 / 48 /
+32 / 24 / 16 pixel PNGs and writes `rom_icon.ico`; the game is linked again with it. It checks the square's top
+third is largely the cap's red and white, and any failure only means the plain icon. `make_package.py` ships
+`rom_art.py`. Tried with a full `build_from_rom.py` install into a scratch folder: "icon: made from Terry's
+select-screen picture", and the installed ReFury.exe shows it.
+
+Setup.exe's own icon (shown before any ROM is chosen) is still the plain tile: it can't come from the player's
+ROMs, and shipping game art in it is the owner's call (ReSho 64 does ship its logo there).
+
+## 2026-11-30: online test failure = a real desync (fixed 2026-12-01)
+
+`netplay_test.py --sim "40,10,2"` fails because the two online copies go OUT OF STEP at frame 3660 (player 2 coins
+up at 3600 and presses start at 3660 in the test), then never settle, so they hit the time limit. It depends on
+timing: started by hand the same three copies passed (60 of 60 checks), the test's way they fail every time
+lately. New: `FATFURWA_NET_PROGRESS=1` (the test sets it) prints a progress line every 600 frames, written out at
+once. Scratch driver `D:/tmp/nd/drive.py` (the test's three copies, each with `FATFURWA_RAMDUMP` into its own
+folder): host = offline copy at 3600-3720; host and joiner differ from 3630 in a few bytes: 0x80007E58-5F,
+0x80007DEF (stack area), 0x80089DE0-E3, 0x800A69AD/B5/BD/D9, 0x800E1248-61; by 4200 thousands of bytes. The
+joiner's dumps are taken on its first pass (may be predicted frames before a rollback). Next: which of these
+the joiner gets wrong and why a rollback doesn't put it right (state outside RAM? sound board replies?).
+
+Later the same night:
+- **Fixed 1: the sound board is now part of online rollbacks** (`savestate_set_without_sound(false)` in
+  `netplay_start`; it runs in replays and their audio is dropped in `sound_frame`; `savestate_skip_sound` only
+  with the old option). This game's sound-sending routine `func_8000A2D8` reads the board's status (0x68000006:
+  0x18 busy, 0x80 ready, 0x400) and holds a sound back when it looks busy, and `func_8000A3A0` keeps its reply,
+  so the board's answers are part of the game (unlike ReBuriki's). `FATFURWA_LOGRD=1` logs those reads.
+  Replays cost more (about 4.3-4.8 ms a frame instead of under 1; longest rollback seen 45 ms).
+- **Fixed 2: no guessing across a screen change.** A rollback can only go back to a state saved at the same code
+  site and stack depth, and each screen waits at its own. The "play on with a guess" test accepted a state from
+  any site, so after a screen change the game guessed, found the guess wrong and could never roll back: the
+  test sat at frame 5000 with a wrong guess from 3952 for minutes (the time-outs). Now it needs a state this
+  boundary can use; otherwise it waits for the real controls (a short pause at screen changes).
+- With both: every run finishes in 95 s; 1 of 3 runs passed outright, 2 still went out of step from 3640-3660:
+  the joiner's random seed 0x80089DE0 (stepped by `func_800746A8`, which the main loop calls while it waits for
+  the frame to end) and stack bytes 0x80007E58-5F. Offline replays there are exact (`FATFURWA_SAVETEST=3602,4`
+  and `3652,6`: identical; others can't load as the frames end at another code site, same stack). So what is
+  left is online-only, around player 2's coin and start: next, how the controls / coin pulses are given to a
+  replayed frame.
+- `FATFURWA_NET_PROGRESS` also prints a line every 5 s of a long wait (what it is waiting for).
+
+2026-12-01, continued:
+- `FATFURWA_NET_CHECK_EVERY=1` (memory compared every frame) and `FATFURWA_NET_DUMP=dir:a-b` (each settled
+  frame's first 1 MB of RAM) found the first differing frame exactly: 3628 identical up to 3627, right after
+  player 1's b3+up at 3627 that the joiner had guessed wrong and rolled back.
+- `FATFURWA_CHAIN=a,b` (hw.cpp) prints each frame's end: code site, sp and a hash of the native call chain
+  (`RtlCaptureStackBackTrace`). Frames end alternately at two sites (one in each of two functions) everywhere,
+  fights included; the main loop keeps a phase counter on the game's stack and reaches the waiting function
+  from different places. **Same site and sp is not the same native call chain**, and a state can only be put
+  back under the chain it was saved in (the native stack carries on). **Fixed 3:** slots are matched by site
+  XOR the chain hash (`netplay_frame`). In fights the chains are just the two sites' (one each); on menus and
+  screen changes there are dozens.
+- **Fixed 4:** `save_slot` keeps the newest usable slot for every place (site + chain), not one of any place;
+  falls back to the oldest if all 12 are kept.
+- Offline fingerprints unchanged (A2E8033754231F52, merged script 09991FD3CEC763E1).
+- **Fixed 5 (the cure, same night): rollbacks bring their own native stack.** `save_slot` now also takes the
+  CPU's registers (`RtlCaptureContext`) and copies the native stack from there up to `run_game`'s frame (main.cpp:
+  the game is started from a small `run_game`, which records where its part of the stack begins). `rollback`
+  loads the machine as before, then switches to a 64 KB scratch stack, copies the saved native stack back in
+  place and resumes with `RtlRestoreContext`: execution comes out of `save_slot` a second time, at the end of
+  that frame, under its own chain of recompiled functions. So any saved state can be loaded from any frame end,
+  and the site / chain matching (and the anchor's need for a same-place state) is gone. Saves are 0.3-0.4 ms
+  with ~230 KB of machine state; replayed frames ~3-5 ms.
+  Results: `netplay_test.py --sim 40,10,2` 3 of 3 PASS (83 of 83 checks, 85 s); `--sim 80,20,5 --seed 2` PASS;
+  `--seed 3 --delay 1` PASS; `--sim 120,30,5 --seed 4 --frames 9000` PASS (149 of 149); `--seed 5 --frames 9000`
+  PASS; `--windowed` (two real windows, drawing and sound) PASS, 168 rollbacks on the joiner. Offline
+  fingerprint A2E8033754231F52 unchanged.
+- (Superseded by Fixed 5) in 2 of 3 runs a guess made at 3791, in the middle of a screen transition where the chain
+  shifts nearly every frame (3780-3792), is found wrong after the chain has settled into new ones: no slot at
+  or before 3791 can be used from there, ever, so the copies stay out of step (and the test times out at the
+  last frame). One run in three passes (34 of 34 checks with every-frame... no, 60-frame checks: PASS).
+  The general cure is to make a rollback independent of the native call chain: save the native stack with
+  each slot (from the current rsp to the base recorded in main) and put it back, switching to a scratch
+  stack to copy it and resuming with RtlRestoreContext. Then any slot can be loaded from any frame end.
+  A lesser measure (no guessing while the chain is not in a steady state) would not cover a transition that
+  starts inside the guessing window (a K.O. to the winner screen).
+- ReSho 64 / ReBuriki share this design; whether they meet the same case depends on how many places their
+  frames end at (Buriki's notes: one wait point in fights).
+
+## 2026-12-01: Setup's colours
+
+Setup (`setup_win32.c`) now uses warm dark browns and an orange accent taken from the owner's Terry artwork
+(`setup_art.jpg`, 837x1200, official SNK art the owner supplied and chose to ship, as with ReBuriki's and
+ReSho 64's), and the picture is cropped from its top. A title-screen picture can't be used: Setup shows its
+picture before any ROM is chosen, so it can't come from the player's ROMs, and nothing from them is shipped.
+Checked with `Setup.exe /shot=`.
+
+## 2026-12-01: every ending, and Setup's picture flipped
+
+**Setup:** `product.py` `SETUP_ART_MIRROR = True`: `make_package.py` flips the picture left-right, so Terry faces
+the panel and the SNK logo (top right of the art) goes under the fade, which is now longer (`setup_win32.c`:
+the picture reaches full strength at 68% of its width instead of 50%). Checked with `Setup.exe /shot=`.
+
+**Health in RAM** (found by RAM dumps across a fight, then pokes): player 1 0x8009D468 and 0x8009D572 (two
+halfwords, 368 at full), the CPU / player 2 0x8009F8DC and 0x8009F9E6 (the same layout 0x2474 further on);
+0x80089F5C / F80 (P1) and 0x80089F5E / F82 (P2) are the bars' copies. Setting it to 0 empties the bar but
+doesn't end the round: the K.O. is decided when a hit lands.
+
+**Playthroughs** (`tools/playthrough.py`, silent, headless, USA BIOS, Xiangfei unlocked): all 12 fighters
+through arcade mode in about 33,000-38,000 frames each: every stage, Geese Tower, the final fight with
+Geese, the fighter's own ending, the full staff credits, Congratulations / GAME OVER, back to the attract
+(the win-rate ranking screens included). No errors, no stops. Endings seen: Terry, Andy, Joe, Mai, Kim,
+Raiden, Billy, Yamazaki, Toji, Tsugumi, Li Xiangfei and Geese.
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:

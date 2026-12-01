@@ -112,12 +112,15 @@ static int get_view(void) { return g_ctl_view; }
 static void set_view(int v) { g_ctl_view = v; }
 static int view_play(void) { return g_ctl_view == 0; }
 static int view_rest(void) { return g_ctl_view == 1; }
+static int view_steps(void) { return g_ctl_view == 2; }
+static int view_steps_on(void) { return g_ctl_view == 2 && g_settings.step_buttons; }
 
 
 // Online play. While an online game runs, everything that changes how the game itself behaves is the host's
 // and fixed for the session, so those rows are switched off.
 ACCESS(online_delay, online_delay)
 ACCESS(unlock_xiangfei, unlock_xiangfei)
+ACCESS(step_buttons, step_buttons)
 static int online(void) { return H->online_active(); }
 static int offline(void) { return !H->online_active(); }
 static int can_join(void) { return offline() && g_settings.online_address[0]; }
@@ -188,7 +191,7 @@ static const char* const k_pacing[] = {"Arcade speed  " FRAME_HZ_TEXT " Hz", "Di
 static const char* const k_player[] = {"Player 1", "Player 2"};
 static const char* const k_role[] = {"The arcade stick", "Off"};
 static const char* const k_scheme[] = {"Standard", "Neo Geo pad", "Custom"};
-static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over"};
+static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over", "Step buttons"};
 static const char* const k_offon[] = {"Off", "On"};
 static const char* const k_difficulty[] = {"Easy", "Normal", "Hard", "Hardest"};
 static const char* const k_matches[] = {"1 round", "2 rounds", "3 rounds", "4 rounds", "5 rounds"};
@@ -278,6 +281,10 @@ static const Item k_controls[] = {
     CHOICEV("Left stick", "Whether the controller's left stick works as the arcade stick.", get_lstick, set_lstick, k_role, view_rest),
     CHOICEV("Right stick", "Whether the controller's right stick works as the arcade stick.", get_rstick, set_rstick, k_role, view_rest),
     SLIDERV("Stick dead zone", "How far a stick must move before it counts.", get_deadzone, set_deadzone, 10, 90, 5, view_rest),
+    // this port's extras: the sidestep in one press
+    CHOICEV("Step buttons", "Extra controls for the sidestep, which the arcade does with D and the stick up or down: one button for each way. D itself still works.", get_step_buttons, set_step_buttons, k_offon, view_steps),
+    BINDV("Step into background", "Presses D with the stick up: your fighter sidesteps into the background.", 10, view_steps_on),
+    BINDV("Step into foreground", "Presses D with the stick down: your fighter sidesteps towards the foreground.", 11, view_steps_on),
     ACTIONV("Restore defaults", "Both players back to the Standard scheme and the original keys: arrows, Z X C V 1 5 (player 2: R F D G, A S Q W 2 6).", act_reset_binds, view_rest),
 };
 static const Item k_game[] = {

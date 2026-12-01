@@ -11,4 +11,5 @@ EXE = FILE_NAME + ".exe"
 VERSION = "0.1.0"
 PUBLISHER = "QuietClubGames"
 DESCRIPTION = "%s (%s PC port)" % (PRODUCT, GAME)
+SETUP_ART_MIRROR = True                    # Setup's picture flipped left-right: Terry faces the panel, and the SNK logo goes under its fade
 COPYRIGHT = "%s code: see the licenses folder. %s is a trademark of its owners." % (PRODUCT, GAME)

@@ -24,12 +24,14 @@ struct NetplayOptions {
 bool netplay_start(const NetplayOptions& opt, const char** error);
 
 bool netplay_active(void);
-bool netplay_replaying(void);     // inside a rollback: nothing is drawn, the sound board does not run
+bool netplay_replaying(void);     // inside a rollback: nothing is drawn, the sound board runs but is not heard
 bool netplay_is_host(void);
 
 // hw_events, once per frame, where the controls are read. May put the machine back to an earlier frame.
 // `site` is where in the recompiled code the frame ended (see savestate.h).
 void netplay_frame(void* recomp_ctx, const void* site, bool in_irq);
+// Where the game's part of the native stack starts (main.cpp, run_game): saved states include everything below it.
+void netplay_set_stack_top(void* top);
 // input.cpp: the two players' controls for the frame that is starting (bit i = control i of input.cpp's list).
 void netplay_frame_inputs(uint16_t bits[2]);
 // The agreed clock: seconds since 1970 as the host's local time, advancing with the frame number.

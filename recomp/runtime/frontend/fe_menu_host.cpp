@@ -220,11 +220,11 @@ static void keyboard(void) {
             ui_toast(g_settings.enhanced ? "Enhanced graphics" : "Original arcade graphics");
             continue;
         }
-        if (g_capture >= 0) {                         // the editing box: Esc or Enter closes it, another key becomes the key
+        if (g_capture >= 0) {                         // the editing box: Esc cancels, any other key becomes the key
             if (repeat) continue;
-            if (vk == VK_ESCAPE || vk == VK_RETURN) { g_capture = -1; continue; }
-            g_capture_t = 0;
-            if (!bind_set_key(g_capture, vk)) ui_toast("That key is kept for the menu and hotkeys");
+            if (vk == VK_ESCAPE) { g_capture = -1; continue; }
+            if (!bind_set_key(g_capture, vk)) { ui_toast("That key is kept for the menu and hotkeys"); continue; }
+            g_capture = -1;                           // one press does it
             continue;
         }
         if (!ui_menu_visible() || !ui_menu_wants_pause()) {
@@ -276,24 +276,35 @@ static void controller(float dt) {
         }
     }
 
-    // remapping: the next newly pressed button (not the one that started it)
+    // remapping: one press replaces the control's buttons and closes the box. Held LB adds instead (for a second or
+    // third button); LB itself, pressed and let go with nothing else, becomes the button.
     if (g_capture >= 0) {
+        static bool lb_used = false;
+        const uint32_t lb = 1u << SRC_LB;
         g_capture_t += dt;
-        uint32_t p = pressed;
+        const uint32_t p = pressed & ~lb;
         if (p) {
             int src = 0;
             while (!(p & (1u << src))) src++;
-            const int r = bind_toggle_pad(g_capture, src);
-            char b[96];
-            if (r > 0) snprintf(b, sizeof b, "%s added", pad_src_name(src));
-            else if (r == 0) snprintf(b, sizeof b, "%s taken off", pad_src_name(src));
-            else snprintf(b, sizeof b, "Three buttons at most: press one of them to take it off");
-            if (r < 0) ui_toast(b);
-            g_capture_t = 0;                      // the box stays open for more
+            if (held & lb) {                          // LB held: add (or take off) this one, the box stays open
+                const int r = bind_toggle_pad(g_capture, src);
+                if (r < 0) ui_toast("Three buttons at most: hold LB and press one of them to take it off");
+                lb_used = true;
+                g_capture_t = 0;
+            } else {
+                bind_set_pad(g_capture, src);
+                g_capture = -1;
+            }
             g_combo_latched = true;               // don't treat this press as anything else
-        } else if (g_capture_t > 8.0f) {
-            g_capture = -1;                       // nothing pressed for a while: done
+        } else if ((g_prev_held & lb) && !(held & lb)) {   // LB let go
+            if (!lb_used) bind_set_pad(g_capture, SRC_LB);
+            g_capture = -1;
+            lb_used = false;
+            g_combo_latched = true;
+        } else if (g_capture_t > 8.0f && !(held & lb)) {
+            g_capture = -1;                       // nothing pressed for a while: cancelled
         }
+        if (g_capture < 0) lb_used = false;
         g_prev_held = held;
         return;
     }

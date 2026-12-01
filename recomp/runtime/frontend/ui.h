@@ -61,7 +61,7 @@ struct UiHost {
     void        (*online_leave)(void);              // restart for ordinary play
     int         (*online_ping)(void);               // ms, or -1
     // controls: every controller button on an action; what a stick does in a fight (index = player * 2 +
-    // 0 left / 1 right; 0 the arcade stick, 1 off); the controller scheme (0 Standard, 1 Neo Geo pad, 2 Custom)
+    // 0 left / 1 right; 0 the arcade stick, 1 off); the controller scheme (0 Standard, 1 Alternative, 2 Custom)
     int         (*pad_binding_count)(int action);
     const char* (*pad_binding_at)(int action, int index);
     int         (*get_stick)(int index);

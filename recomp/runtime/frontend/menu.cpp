@@ -180,7 +180,7 @@ static const char* name_winsize(int i) {
 }
 static const char* const k_aspect[] = {"Arcade 4:3", "Stretch to fill", "4:3, whole-number scale", "Widescreen"};
 static const char* const k_hud[] = {"Arcade position", "Screen edges"};
-static const char* const k_wide2d[] = {"Arcade 4:3", "Stretched", "Edges stretched"};
+static const char* const k_wide2d[] = {"Arcade 4:3", "Stretched", "Edges stretched"};   // (the menu row: "Fight flashes")
 static const char* const k_sides[] = {"Black", "Blurred picture"};
 static const char* const k_wide2d_clash[] = {"Arcade 4:3", "Stretched", "Edges stretched", "Faces moved out"};
 static const char* const k_graphics[] = {"Enhanced", "Original arcade"};
@@ -190,7 +190,7 @@ static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "C
 static const char* const k_pacing[] = {"Arcade speed  " FRAME_HZ_TEXT " Hz", "Display vsync"};
 static const char* const k_player[] = {"Player 1", "Player 2"};
 static const char* const k_role[] = {"The arcade stick", "Off"};
-static const char* const k_scheme[] = {"Standard", "Neo Geo pad", "Custom"};
+static const char* const k_scheme[] = {"Standard", "Alternative", "Custom"};
 static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over", "Step buttons"};
 static const char* const k_offon[] = {"Off", "On"};
 static const char* const k_difficulty[] = {"Easy", "Normal", "Hard", "Hardest"};
@@ -253,9 +253,9 @@ static const Item k_display[] = {
 // K.O., FIGHT and the like are sprites drawn across the wide screen already), so SamSho 64's per-kind rows
 // (sword clash, super move...) are left out; their settings stay in settings.cpp, unused. One row covers them all.
 static const Item k_widescreen[] = {
-    CHOICE("Health bars", "Where the health bars, portraits, names and power gauges sit in widescreen fights: where the arcade put them, or out at the screen edges.", get_hud_edges, set_hud_edges, k_hud, widescreen_on),
-    CHOICE("Full-screen pictures", "Flashes and pictures that fill the arcade screen in a fight: left 4:3, stretched to fill, or with only their outer parts stretched. Your own widescreen_art pictures come first.", get_wide_2d, set_wide_2d, k_wide2d, widescreen_on),
-    CHOICE("Sides outside fights", "The title, character select, versus and other screens stay 4:3. The sides can be black, or filled with a darkened, blurred copy of the picture.", get_wide_sides, set_wide_sides, k_sides, widescreen_on),
+    CHOICE("Health bars", "Where the health bars, portraits and power gauges go in widescreen fights. Screen edges: out at the corners of the wide picture. Arcade position: where the arcade had them, nearer the middle.", get_hud_edges, set_hud_edges, k_hud, widescreen_on),
+    CHOICE("Fight flashes", "Flashes and full-screen effects during fights, like the blue WILD AMBITION screen and the white flash before a round. Stretched: widened to cover the whole screen. Edges stretched: only their outer parts widened, so text in the middle keeps its shape. Arcade 4:3: left at the arcade's size.", get_wide_2d, set_wide_2d, k_wide2d, widescreen_on),
+    CHOICE("Sides on 4:3 screens", "The title, select, versus and other screens the arcade only drew for 4:3 stay 4:3 in the middle. Black: plain black sides. Blurred picture: a dark, blurred copy of the screen fills the sides.", get_wide_sides, set_wide_sides, k_sides, widescreen_on),
 };
 static const Item k_audio[] = {
     SLIDER("Volume", "Music, voices and effects (the arcade board mixes them together).", get_volume, set_volume, 0, 100, 5),
@@ -264,7 +264,7 @@ static const Item k_audio[] = {
 static const Item k_controls[] = {
     INFO("Controllers", "Xbox controllers: the first one connected is player 1, the second is player 2.", info_controllers),
     CHOICE("Player", "Whose keys and buttons to change. Each row shows the keyboard key, then the controller buttons.", get_player, set_player, k_player, nullptr),
-    CHOICE("Control scheme", "Ready-made controller layouts. Change any control and this becomes Custom, which is kept for you.", get_scheme, set_scheme, k_scheme, nullptr),
+    CHOICE("Control scheme", "Standard: A punch, B kick, X strong, Y D, LB / RB sidestep. Alternative: X punch, A kick, Y strong, B or RB D. Change any control and this becomes Custom (kept for you).", get_scheme, set_scheme, k_scheme, nullptr),
     CHOICE("Show", "The controls come in two groups. Choose a control and press Enter to change its key and buttons.", get_view, set_view, k_view, nullptr),
     // the stick and the four buttons
     BINDV("Up", "The arcade stick, up: jump.", 0, view_play),
@@ -282,7 +282,7 @@ static const Item k_controls[] = {
     CHOICEV("Right stick", "Whether the controller's right stick works as the arcade stick.", get_rstick, set_rstick, k_role, view_rest),
     SLIDERV("Stick dead zone", "How far a stick must move before it counts.", get_deadzone, set_deadzone, 10, 90, 5, view_rest),
     // this port's extras: the sidestep in one press
-    CHOICEV("Step buttons", "Extra controls for the sidestep, which the arcade does with D and the stick up or down: one button for each way. D itself still works.", get_step_buttons, set_step_buttons, k_offon, view_steps),
+    CHOICEV("Step buttons", "One button for each way of the sidestep, which the arcade does with D and the stick up or down (that still works). On by default: LB into the background, RB into the foreground.", get_step_buttons, set_step_buttons, k_offon, view_steps),
     BINDV("Step into background", "Presses D with the stick up: your fighter sidesteps into the background.", 10, view_steps_on),
     BINDV("Step into foreground", "Presses D with the stick down: your fighter sidesteps towards the foreground.", 11, view_steps_on),
     ACTIONV("Restore defaults", "Both players back to the Standard scheme and the original keys: arrows, Z X C V 1 5 (player 2: R F D G, A S Q W 2 6).", act_reset_binds, view_rest),
@@ -829,13 +829,13 @@ static void draw_capture(float vw, float vh, int action) {
     y += 70;
     float pulse = 0.5f + 0.5f * sinf(g_time * 5.0f);
     uip_rect(px + 54, y + 10, 10, 10, 5, fade(COL_GOLD, 0.3f + 0.7f * pulse), fade(COL_GOLD, 0.3f + 0.7f * pulse), 0, 0, 0);
-    uip_text(px + 78, y, UI_FONT_SMALL, COL_TEXT, "Press a controller button to add it. Press it again to take it off.");
-    uip_text(px + 78, y + 34, UI_FONT_SMALL, COL_TEXT, "Press a key to make it the keyboard key.");
+    uip_text(px + 78, y, UI_FONT_SMALL, COL_TEXT, "Press a button or a key: it replaces the old one.");
+    uip_text(px + 78, y + 34, UI_FONT_SMALL, COL_TEXT, "Hold LB while pressing a button to add it as a second button instead.");
     float fy = py + Hh - 76;
     uip_rect(px + 40, fy, W - 80, 1, 0, COL_LINE, COL_LINE, 0, 0, 0);
     float kw = key_glyph(px + 54, fy + 40, "Esc", 1);
     uip_text(px + 54 + kw + 12, vcenter(fy + 24, 32, UI_FONT_SMALL), UI_FONT_SMALL, COL_TEXT_DIM,
-             "Done      (or just wait: it closes by itself)");
+             "Cancel");
 }
 
 static void draw_notice(float vw) {

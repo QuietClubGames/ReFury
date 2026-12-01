@@ -816,6 +816,22 @@ Geese, the fighter's own ending, the full staff credits, Congratulations / GAME 
 (the win-rate ranking screens included). No errors, no stops. Endings seen: Terry, Andy, Joe, Mai, Kim,
 Raiden, Billy, Yamazaki, Toji, Tsugumi, Li Xiangfei and Geese.
 
+## 2026-12-01: 0.1.1, the owner's controller layout and one-press rebinding
+
+- **Standard** controller scheme is now the Neo Geo layout (A punch, B kick, X strong attack, Y D) with the
+  step buttons on the bumpers (LB into the background, RB into the foreground), and the step buttons are on by
+  default (`settings.cpp`). 0.1.0's Standard (X / A / Y, D on B and RB, steps on LB / LT) is kept as
+  **Alternative** (`controls.ini`: `p1_scheme = alternative`; the old name `neogeo` is no longer read).
+- **Rebinding** (`fe_menu_host.cpp`): one press replaces the control's buttons (`bind_set_pad`) or key and
+  closes the box; LB held while pressing adds or takes off a second / third button (`bind_toggle_pad`); LB on
+  its own, pressed and let go, becomes the button; Esc cancels; 8 s of nothing cancels. Before, every press
+  added or took off a button and the box only closed after 8 s on a controller.
+- **Widescreen page wording:** "Fight flashes" (was "Full-screen pictures", whose help still mentioned
+  ReSho 64's `widescreen_art` folder, unused here), "Sides on 4:3 screens" (was "Sides outside fights"), and
+  clearer help for all three.
+- Fingerprint A2E8033754231F52 unchanged; the Controls page, the step buttons, the rebind box and the
+  Widescreen page checked with `--menu-test` pictures.
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:

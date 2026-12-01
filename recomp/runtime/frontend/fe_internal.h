@@ -96,11 +96,12 @@ int  bind_pad_count(int action);           // how many controller buttons it has
 const char* bind_pad_at(int action, int i);
 const char* bind_key_name(int action);
 int  bind_toggle_pad(int action, int src); // 1 added, 0 taken off, -1 no room for another
+void bind_set_pad(int action, int src);    // just this button (replaces the ones it had)
 void bind_clear_pad(int action);
 int  bind_set_key(int action, int vk);     // 0 if that key can't be used
 int  bind_stick(int index);                // index = player * 2 + (0 left, 1 right): 0 the arcade stick, 1 off
 void bind_set_stick(int index, int v);
-int  bind_scheme(int player);              // 0 Standard, 1 Neo Geo pad, 2 Custom
+int  bind_scheme(int player);              // 0 Standard, 1 Alternative, 2 Custom
 void bind_set_scheme(int player, int v);
 void bind_defaults(void);
 int  bind_deadzone_percent(void);

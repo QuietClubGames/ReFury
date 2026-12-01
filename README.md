@@ -60,7 +60,7 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 | **Widescreen** | Fights fill a 16:9 screen with more of each arena at the sides, with the health bars where the arcade put them or at the screen edges. Flashes and full-screen effects fill the width too. |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines or a CRT look. |
 | **Li Xiangfei unlocked** | The hidden fighter is on the select screen, on by default (menu, Game page). |
-| **Controllers** | Xbox-style controllers for two players, two ready-made layouts, full remapping, and optional **step buttons**: one button for each way of the sidestep. |
+| **Controllers** | Xbox-style controllers for two players: the Neo Geo layout on the face buttons, the **sidestep on the bumpers**, a second ready-made layout and full remapping. |
 | **Arcade settings in a menu** | Free play, difficulty, timer speed, damage, rounds to win, violence, language, region and the rest of the operator's options. |
 | **Online play (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
@@ -134,19 +134,21 @@ before the select screen, shows the basics.
 
 The first controller connected is player 1, the second player 2.
 
-| | Standard (default) | Neo Geo pad |
+| | Standard (default) | Alternative |
 |---|---|---|
 | Move | Left stick or D-pad | Left stick or D-pad |
-| A (punch) | X | A |
-| B (kick) | A | B |
-| C (strong attack) | Y | X |
-| D (sidestep, with the stick) | B or RB | Y |
+| A (punch) | A | X |
+| B (kick) | B | A |
+| C (strong attack) | X | Y |
+| D (with the stick: sidestep) | Y | B or RB |
+| Step into the background | LB | LB |
+| Step into the foreground | RB | LT |
 | Start / insert coin | Start / Back | Start / Back |
 | Menu | Back + Start | Back + Start |
 
-**Step buttons** (optional, off by default): menu, **Controls → Show: Step buttons**, then switch them on.
-Two extra controls, **Step into background** (LB by default) and **Step into foreground** (LT), each press D
-with the stick up or down for you. D itself still works. They can go on any button or key.
+**Step buttons:** the arcade sidesteps with D and the stick up or down. The step buttons do it in one press:
+**LB** into the background, **RB** into the foreground. D + up / down still works. They are on by default;
+**Controls → Show: Step buttons** switches them off or moves them to other buttons or keys.
 
 <img src="docs/images/controls.png" alt="The Controls page, showing the step buttons" width="420" align="right">
 
@@ -161,10 +163,10 @@ with the stick up or down for you. D itself still works. They can go on any butt
 
 ### Changing controls
 
-On the menu's Controls page, choose **Player** and the control, and press Enter (A on a controller). Press a
-controller button to add it (again to take it off; up to three per control), or a key to make it the keyboard
-key. Esc closes the box. **Restore defaults** puts both players back on the original keys and the Standard
-scheme.
+On the menu's Controls page, choose **Player** and the control, and press Enter (A on a controller). Then
+**press the button or key you want**: it replaces the old one and the box closes. To give a control a second
+button (up to three), **hold LB** while pressing it; LB on its own, pressed and let go, becomes the button.
+Esc cancels. **Restore defaults** puts both players back on the original keys and the Standard scheme.
 
 <br clear="right">
 
@@ -176,9 +178,13 @@ Set **Display → Picture shape** to **Widescreen** (it needs Enhanced graphics)
 and show more of each arena; screens the arcade drew for 4:3 only (the title, the select screen, the intro's
 letterboxed scenes) stay 4:3 in the middle. The **Widescreen** page has:
 
-- **Health bars**: where the arcade put them, or at the screen edges.
-- **Full-screen pictures**: how full-screen 2D effects in fights are widened.
-- **Sides outside fights**: black, or a darkened, blurred copy of the picture.
+- **Health bars**: where the health bars, portraits and power gauges go. **Screen edges** puts them out at the
+  corners of the wide picture; **Arcade position** keeps them where the arcade had them, nearer the middle.
+- **Fight flashes**: flashes and full-screen effects during fights, like the blue "WILD AMBITION" screen and
+  the white flash before a round. **Stretched** widens them to cover the whole screen; **Edges stretched** widens
+  only their outer parts, so text in the middle keeps its shape; **Arcade 4:3** leaves them at the arcade's size.
+- **Sides on 4:3 screens**: the title, select, versus and other screens the arcade only drew for 4:3 stay 4:3 in
+  the middle, with **black** sides or a dark, **blurred** copy of the screen.
 
 <br clear="right">
 
@@ -202,9 +208,9 @@ is open. Behind it is one of the fighters' select-screen pictures, made from you
 | Page | What's there |
 |---|---|
 | **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter, frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter |
-| **Widescreen** | Health bars, full-screen pictures, sides outside fights |
+| **Widescreen** | Health bars, fight flashes, sides on 4:3 screens |
 | **Audio** | Volume, mute |
-| **Controls** | Controller schemes, keys and buttons for each player, step buttons, sticks, dead zone, restore defaults |
+| **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons, sticks, dead zone, restore defaults |
 | **Game** | Free play, region, language, Unlock Li Xiangfei |
 | **Rules** | The arcade's fight settings (below) |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |

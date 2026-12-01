@@ -183,7 +183,7 @@ static bool key_reserved(int vk) {
 // Changing anything while on a ready-made scheme copies it to Custom and switches to that. Custom is kept
 // when another scheme is chosen, so the player can go back to it. The keyboard is the same in every scheme.
 enum { ROLE_STICK, ROLE_OFF, ROLE_COUNT };
-enum { SCHEME_STANDARD, SCHEME_NEOGEO, SCHEME_CUSTOM, SCHEME_COUNT };
+enum { SCHEME_STANDARD, SCHEME_ALTERNATIVE, SCHEME_CUSTOM, SCHEME_COUNT };
 enum { MAX_PAD_PER = 3 };
 struct PadLayout {
     uint32_t pad[FB_COUNT];
@@ -198,7 +198,7 @@ struct Bindings {
 static Bindings g_b;
 static const char* k_fb_names[FB_COUNT] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "coin",
                                             "step_back", "step_front"};
-static const char* const k_scheme_names[SCHEME_COUNT] = {"standard", "neogeo", "custom"};
+static const char* const k_scheme_names[SCHEME_COUNT] = {"standard", "alternative", "custom"};
 static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
 
 // The cabinet has a stick and four buttons in a row: A punch, B kick, C strong attack, and D, which with the
@@ -206,14 +206,15 @@ static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
 #define S(x) (1u << (x))
 #define DPAD S(SRC_DUP), S(SRC_DDOWN), S(SRC_DLEFT), S(SRC_DRIGHT)
 static const PadLayout k_presets[SCHEME_CUSTOM] = {
-    // Standard: punch on X, kick on A, strong attack on Y, D on B and on the right bumper (easy to hold while
-    // moving).
+    // Standard (the owner's choice, 0.1.1): the four buttons where a Neo Geo controller has them (A bottom, B right,
+    // C left, D top), and the sidestep on the bumpers: LB into the background, RB into the foreground (the step
+    // buttons, on by default).
+    {{DPAD, S(SRC_A), S(SRC_B), S(SRC_X), S(SRC_Y), S(SRC_START), S(SRC_BACK), S(SRC_LB), S(SRC_RB)},
+     {ROLE_STICK, ROLE_OFF}},
+    // Alternative (0.1.0's Standard): punch on X, kick on A, strong attack on Y, D on B and on the right bumper;
+    // the step buttons on LB and LT.
     {{DPAD, S(SRC_X), S(SRC_A), S(SRC_Y), S(SRC_B) | S(SRC_RB), S(SRC_START), S(SRC_BACK), S(SRC_LB), S(SRC_LT)},
      {ROLE_STICK, ROLE_OFF}},
-    // Neo Geo pad: the four buttons where a Neo Geo controller has them (A bottom, B right, C left, D top).
-    {{DPAD, S(SRC_A), S(SRC_B), S(SRC_X), S(SRC_Y), S(SRC_START), S(SRC_BACK), S(SRC_LB), S(SRC_LT)},
-     {ROLE_STICK, ROLE_OFF}},
-    // (both: the step buttons, when switched on, on LB (into the background) and LT (into the foreground))
 };
 #undef DPAD
 #undef S
@@ -328,7 +329,7 @@ static void save(const Bindings* b, const char* path) {
                "# a b c d are the cabinet's four buttons: punch, kick, strong attack, and D (with the stick: move\n"
                "#   into the background or the foreground). step_back / step_front: D with up / down in one press,\n"
                "#   when the menu's Controls > Step buttons is on (settings.ini: step_buttons = 1).\n"
-               "# scheme: standard, neogeo or custom. The _pad and _stick lines are the custom layout.\n"
+               "# scheme: standard, alternative or custom. The _pad and _stick lines are the custom layout.\n"
                "# left_stick / right_stick: stick (it is the arcade stick) or off.\n"
                "# Fixed: Esc / Tab menu, F2 Test, 9 Service, F11 or Alt+Enter full screen.\n\n");
     for (int pl = 0; pl < 2; pl++) {
@@ -379,6 +380,11 @@ int bind_toggle_pad(int action, int src) {
     row[t] ^= bit;
     bind_save();
     return r;
+}
+// One controller button for the control: what it had is replaced (the scheme becomes Custom).
+void bind_set_pad(int action, int src) {
+    editable(action_pl(action)).pad[action_fb(action)] = 1u << src;
+    bind_save();
 }
 void bind_clear_pad(int action) { editable(action_pl(action)).pad[action_fb(action)] = 0; bind_save(); }
 int bind_set_key(int action, int vk) {

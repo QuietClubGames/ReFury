@@ -60,7 +60,7 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 | **Widescreen** | Fights fill a 16:9 screen with more of each arena at the sides, with the health bars where the arcade put them or at the screen edges. Flashes and full-screen effects fill the width too. |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines or a CRT look. |
 | **Li Xiangfei unlocked** | The hidden fighter is on the select screen, on by default (menu, Game page). |
-| **Controllers** | Xbox-style controllers for two players: the Neo Geo layout on the face buttons, the **sidestep on the bumpers**, a second ready-made layout and full remapping. |
+| **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, Saturn and Genesis adapters, arcade sticks (through SDL). The Neo Geo layout on the face buttons, the **sidestep on the bumpers**, a second ready-made layout and full remapping. |
 | **Arcade settings in a menu** | Free play, difficulty, timer speed, damage, rounds to win, violence, language, region and the rest of the operator's options. |
 | **Online play (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
@@ -87,7 +87,8 @@ into the background or the foreground, an arcade mode ending in Geese Tower, and
 - A graphics card with Direct3D 11.
 - Your own `fatfurwa.zip` and `hng64.zip` (see the note at the top).
 - About 500 MB of free disk space while installing. The installed game takes about 250 MB.
-- A keyboard, or Xbox-style (XInput) controllers.
+- A keyboard, or game controllers: Xbox, PlayStation, Switch, 8BitDo, Saturn / Genesis adapters, arcade sticks and
+  most other USB pads.
 
 ## Install
 
@@ -132,7 +133,16 @@ before the select screen, shows the basics.
 
 ### Controllers
 
-The first controller connected is player 1, the second player 2.
+The first controller connected is player 1, the second player 2. ReFury reads controllers through
+[SDL](https://www.libsdl.org/) and the community [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB),
+so thousands of pads and adapters are recognised with their buttons in the right places: Xbox, PlayStation,
+Switch, 8BitDo, the Mayflash Saturn adapter, Retro-Bit Genesis pads, arcade sticks and more. Each is shown in
+the menu by its own name and uses the layout below as if it were an Xbox pad (A at the bottom, B on the right,
+X on the left, Y at the top).
+
+A pad that isn't in the list still works: it becomes a controller the first time you press one of its buttons
+(so keyboards that also present a "gamepad" don't take a player's place), with its buttons 1-4 as A, B, X, Y.
+Set it up on the Controls page.
 
 | | Standard (default) | Alternative |
 |---|---|---|
@@ -286,6 +296,7 @@ game, your controls to the other player.
 | `controls.ini` | Keys, controller buttons and schemes. It can be edited by hand; the comments at its top explain it |
 | `nvram.bin` | The arcade's own save memory: operator settings and high scores |
 | `menu_art.png` | Optional: put your own picture here to use it behind the pause menu |
+| `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
 | `fatfurwa.log` | What happened in the last run. `fatfurwa.old.log` is the run before |
 | `setup.log` | What Setup did |
 
@@ -298,6 +309,15 @@ To start completely fresh, delete `settings.ini`, `controls.ini` and `nvram.bin`
 
 Setup names the file. Both sets must be complete, and `hng64.zip` must include the I/O board file
 `tmp87ph40an.bin` (older MAME sets don't have it).
+</details>
+
+<details>
+<summary><b>My controller isn't detected, or its buttons are in odd places.</b></summary>
+
+Press any button on it: pads that aren't in the controller list wait for a first press. Then set its buttons
+on the Controls page (one press per control). A newer `gamecontrollerdb.txt` from
+[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) in the install folder may know it.
+Please report pads that don't work, with `fatfurwa.log` (it names every controller it sees).
 </details>
 
 <details>
@@ -353,6 +373,7 @@ into a native Windows program (a *static recompilation*), and portable code stan
 
 Made with Claude, Anthropic's AI model. It stands on [MAME](https://www.mamedev.org/) and its Hyper Neo Geo 64
 driver (the hardware code is ported from it), [N64Recomp](https://github.com/N64Recomp/N64Recomp) by Wiseguy,
+[SDL](https://www.libsdl.org/) and [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) for controllers,
 [ReBuriki](https://github.com/QuietClubGames/ReBuriki) and [ReLayer](https://github.com/QuietClubGames/ReLayer).
 Licences: [LICENSE.md](LICENSE.md).
 

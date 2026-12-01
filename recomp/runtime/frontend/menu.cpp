@@ -262,7 +262,7 @@ static const Item k_audio[] = {
     TOGGLE("Mute", "Silence all sound.", get_mute, set_mute),
 };
 static const Item k_controls[] = {
-    INFO("Controllers", "Xbox controllers: the first one connected is player 1, the second is player 2.", info_controllers),
+    INFO("Controllers", "Most controllers work: Xbox, PlayStation, Switch, 8BitDo, Saturn and Genesis adapters, arcade sticks. The first one connected is player 1, the second is player 2.", info_controllers),
     CHOICE("Player", "Whose keys and buttons to change. Each row shows the keyboard key, then the controller buttons.", get_player, set_player, k_player, nullptr),
     CHOICE("Control scheme", "Standard: A punch, B kick, X strong, Y D, LB / RB sidestep. Alternative: X punch, A kick, Y strong, B or RB D. Change any control and this becomes Custom (kept for you).", get_scheme, set_scheme, k_scheme, nullptr),
     CHOICE("Show", "The controls come in two groups. Choose a control and press Enter to change its key and buttons.", get_view, set_view, k_view, nullptr),

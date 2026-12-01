@@ -39,7 +39,8 @@ SOURCE_PREFIXES = ("recomp/fatfurwa.toml", "recomp/runtime/", "tools/data/", "to
                    "tools/manual_jump_tables.txt", "tools/build_image.py",
                    "tools/sections.py", "tools/make_symbols.py", "tools/find_kernel_funcs.py",
                    "tools/make_func_table.py", "tools/make_recomp_header.py", "tools/fix_generated.py",
-                   "tools/install/build_from_rom.py", "tools/install/product.py", "tools/install/rom_art.py", "LICENSE.md", "licenses/")
+                   "tools/install/build_from_rom.py", "tools/install/product.py", "tools/install/rom_art.py",
+                   "tools/install/sdl/", "LICENSE.md", "licenses/")
 NEVER_PACKAGE = (".bin", ".zip", ".bmp", ".wav", ".log", ".ini", ".exe", ".o")   # dumps, saves, ROM sets, builds
 PY_LIB_SKIP = {"test", "idlelib", "tkinter", "turtledemo", "ensurepip", "site-packages", "__pycache__", "lib2to3",
                "pydoc_data", "venv", "unittest", "sqlite3", "curses", "msilib", "distutils"}

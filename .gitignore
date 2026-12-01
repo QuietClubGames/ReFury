@@ -63,3 +63,7 @@ recomp/wide2d/
 widescreen_work/
 widescreen_art/
 recomp/widescreen_art/
+
+# controller support copied next to the dev build for testing (the real ones are in tools/install/sdl)
+recomp/SDL2.dll
+recomp/gamecontrollerdb.txt

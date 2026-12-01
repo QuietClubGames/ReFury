@@ -88,6 +88,7 @@ enum { SRC_NONE = 0, SRC_DUP, SRC_DDOWN, SRC_DLEFT, SRC_DRIGHT, SRC_START, SRC_B
 void pad_init(void);
 void pad_poll(void);                       // once per displayed frame
 int  pad_player_connected(int player);
+const char* pad_player_name(int player);      // its name (SDL), "Xbox controller" (XInput), or NULL
 uint32_t pad_held_all(void);               // SRC_* bits held on any connected pad
 int  pad_stick_dir(void);                  // left stick on any pad: bit0 up, 1 down, 2 left, 3 right
 // remappable actions: player * 16 + FB_*

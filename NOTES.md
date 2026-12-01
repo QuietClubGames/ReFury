@@ -855,6 +855,29 @@ was "no arena (floor layer)": `FATFURWA_ARENA_WHY=a,b` (new) shows the floor lay
 - The possible edge lines the scan flagged (6) are busy scenery at the picture's edge, checked by eye; the blue
   intro screen's line (fixed in 0.1.0) didn't show in any run.
 
+## 2026-12-01: 0.1.4, most controllers (SDL2 + SDL_GameControllerDB)
+
+A player report: a Mayflash Saturn adapter and a Retro-Bit Genesis pad weren't seen (the game read XInput only).
+- `tools/install/sdl/`: `SDL2.dll` (SDL 2.30.10, `SDL2-2.30.10-win32-x64.zip` from
+  github.com/libsdl-org/SDL/releases, release tag `release-2.30.10`, .git-hash 9c821dc2), `gamecontrollerdb.txt`
+  (github.com/mdqinc/SDL_GameControllerDB at commit 9d63598d, 2026-11-14; 870 Windows lines, 586 taken in), and
+  `README-SDL.txt`. Licences (both zlib) in `licenses/`. `make_package.py` ships the folder; `build_from_rom.py`
+  (`install`) copies the dll and the list next to the game.
+- `fe_input.cpp`, "SDL (most controllers)": SDL2 is loaded at run time (`LoadLibrary` of `SDL2.dll` next to the
+  exe, the ~30 functions used declared by hand), so the build needs no SDL headers or libraries; without the dll
+  it falls back to the old XInput code (`FATFURWA_NO_SDL=1` forces that). Every pad is read as an SDL game
+  controller and its state copied into the same `PadRaw` (XInput button bits, sticks, triggers) as before, so
+  bindings, schemes and the menu are unchanged. Hints: background events on; SDL's own event queue switched off
+  (`SDL_GameControllerEventState(SDL_IGNORE)`), states read each frame after `SDL_GameControllerUpdate`.
+- Pads SDL has no entry for wait (opened as plain joysticks) until a button or hat is pressed, then get a plain
+  mapping (`b0-b3` A B X Y, `b4/b5` bumpers, `b6/b7` Back / Start, `b8/b9` sticks, `h0` the D-pad, `a0/a1` the
+  stick) and become a player's controller. On this PC the Keychron K10 HE keyboard and its Keychron Link dongle
+  each present a 16-button, 6-axis "gamepad" (type unknown, vid 3434): before this rule they took players 1 and 2.
+- The menu shows each controller's own name (Controllers row, the "connected" message).
+- Tested: SDL starts and reads the devices here (no real pad was plugged in at the time; the Keychron devices
+  correctly wait); a Setup install puts both files next to the game and the installed game uses them; fingerprint
+  A2E8033754231F52; netplay test PASS. Not tested: an actual Saturn / Genesis / PlayStation pad (none here).
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:

@@ -55,7 +55,7 @@ static void apply(int save) {
 }
 
 static void host_settings_changed(void) { apply(1); }
-static const char* host_controller_name(int i) { return pad_player_connected(i) ? "Xbox controller" : nullptr; }
+static const char* host_controller_name(int i) { return pad_player_name(i); }
 static void host_start_capture(int action) { g_capture = action; g_capture_t = 0; }
 static int host_capturing(void) { return g_capture; }
 static void host_reset_bindings(void) { bind_defaults(); }
@@ -269,8 +269,10 @@ static void controller(float dt) {
     for (int i = 0; i < 2; i++) {
         int c = pad_player_connected(i);
         if (c != g_prev_connected[i]) {
-            char b[64];
-            snprintf(b, sizeof b, "Controller %d %s", i + 1, c ? "connected" : "disconnected");
+            char b[128];
+            const char* name = c ? pad_player_name(i) : nullptr;
+            if (name && *name) snprintf(b, sizeof b, "Controller %d connected: %s", i + 1, name);
+            else snprintf(b, sizeof b, "Controller %d %s", i + 1, c ? "connected" : "disconnected");
             ui_toast(b);
             g_prev_connected[i] = c;
         }

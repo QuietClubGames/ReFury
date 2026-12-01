@@ -832,6 +832,29 @@ Raiden, Billy, Yamazaki, Toji, Tsugumi, Li Xiangfei and Geese.
 - Fingerprint A2E8033754231F52 unchanged; the Controls page, the step buttons, the rebind box and the
   Widescreen page checked with `--menu-test` pictures.
 
+## 2026-12-01: 0.1.2, widescreen stays wide through a fight's end
+
+Checked silently with a new per-frame log (`FATFURWA_WIDE_LOG=file`, hd3d.cpp: "frame wide|4:3 triangles") on
+four arcade runs (Kim, Andy, Tsugumi, Geese, to frame 27000). Short drops to 4:3 inside the action: the end of
+win poses (13-43 frames), the K.O. camera after an EXCELLENT (14), white flashes at round starts and after fights
+(10-13), a one-frame flicker before each NEXT ENEMY, and the first 12 frames of the challenger drop-in. Every one
+was "no arena (floor layer)": `FATFURWA_ARENA_WHY=a,b` (new) shows the floor layer (L3 17DB) switched off
+(171B) while the arena's other layers are still set up and lit (0FD1 / 0FD6, wrapping, bit 8).
+
+- **Fight continuity** (`screen_update`): up to 240 frames after the last plainly-fight frame, a frame still counts
+  as the arena while a layer with the wrap bit is set up and has colour. The NEXT ENEMY, globe and select screens
+  set up layers that don't wrap (0E51, 0E56, 1E1B), and the fade to the select screen is black, so those still go
+  4:3 at once. The challenger drop-in and its "CHALLENGER" card are now wide all through (it happens in the arena).
+- **Opening out** (`hd_draw`): from 4:3 to wide the shown width grows over 10 frames, the picture centred in a
+  viewport of that width; back to 4:3 is at once (what it goes to has junk at its sides). A white flash on a 4:3
+  screen into a wide one now opens out (frame pictures 9836-9856 of the Andy run: white 4:3, then the stage intro
+  growing to full width over 8 frames).
+- After: no short drops in any of the four runs; the 4:3 stretches left are the attract and title, select,
+  NEXT ENEMY + globe (259 frames), Geese Tower and the ending. Frame rate measured 58.8 per second in a paced
+  window (59.43 within measuring error). Fingerprint A2E8033754231F52; netplay test PASS (83 of 83).
+- The possible edge lines the scan flagged (6) are busy scenery at the picture's edge, checked by eye; the blue
+  intro screen's line (fixed in 0.1.0) didn't show in any run.
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:

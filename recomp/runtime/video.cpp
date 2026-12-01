@@ -1450,6 +1450,41 @@ void screen_update(bool split) {
     // The K.O. close-up (about 80 frames, the camera looking up from the floor) has no floor layer, but it is
     // still the fight: the health bars are on screen. Without this the picture dropped to 4:3 for it.
     if (!g_arena && hud_on_screen()) g_arena = true;
+    // A fight goes on while its arena's layers are still set up, even when the floor is switched off for a moment:
+    // the end of a win pose fading out, a white flash, the K.O. camera looking up from the floor, the frame before
+    // the NEXT ENEMY screen. Each of those dropped the picture to 4:3 for 1 to 43 frames. The arena's layers wrap
+    // round (layer setting bit 8: 0FD1, 0FD6, 17DB); the NEXT ENEMY, globe and other 4:3 screens set up layers that
+    // don't (0E51, 0E56, 1E1B), so a real change of screen still ends it at once. Up to 4 s after the last frame
+    // that was plainly a fight.
+    {
+        static uint32_t last_fight = 0;
+        const uint32_t f = hw_frame_number();
+        // (and still lit: a fade to black, as from the how-to-play demo to the select screen, is a change of screen)
+        bool arena_layers = false;
+        for (int j = 1; j < 4 && !arena_layers; j++) {
+            if (!((get_tileregs(j) >> 8) & 1)) continue;
+            const u32* clut = tilemap_clut(j);
+            for (int i = 0; i < 0x1000 && !arena_layers; i++) if (clut[i]) arena_layers = true;
+        }
+        if (g_arena) last_fight = f;
+        else if (arena_layers && last_fight && f - last_fight <= 240) g_arena = true;
+    }
+    {   // Diagnostics: FATFURWA_ARENA_WHY=a,b prints, for frames a to b, each tilemap layer's settings and whether its
+        // palette has any colour, the global layer switch, and the arena decision so far.
+        static uint32_t aa = 0, ab = 0;
+        static const bool on = getenv("FATFURWA_ARENA_WHY") && sscanf(getenv("FATFURWA_ARENA_WHY"), "%u,%u", &aa, &ab) == 2;
+        const uint32_t f = hw_frame_number();
+        if (on && f >= aa && f <= ab) {
+            fprintf(stderr, "[arena] %u arena %d global %d", f, (int)g_arena, (int)((m_videoregs[0x00] >> 16) & 1));
+            for (int j = 0; j < 4; j++) {
+                const u32* clut = tilemap_clut(j);
+                int lit = 0;
+                for (int i = 0; i < 0x1000; i++) lit += clut[i] != 0;
+                fprintf(stderr, " | L%d %04X lit %d", j, get_tileregs(j), lit);
+            }
+            fprintf(stderr, "\n");
+        }
+    }
     // A letterboxed shot is a 4:3 cut scene, whatever is switched on behind it: at the end of the intro's Terry
     // close-up the demo fight's arena is already on, hidden behind the close-up's white 3D backdrop, and the
     // picture went wide for a second (white to the screen edges, the letterbox bars in the middle only) before

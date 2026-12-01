@@ -431,15 +431,34 @@ bool hd_draw(ID3D11RenderTargetView* target, int vx, int vy, int vw, int vh) {
         if (scene) hold = 30;
         else if (ntri == 0 && hold > 0) { hold--; scene = true; }
         else hold = 0;
-        if (k > 1.001f && L.margin > 0 && scene) wide = std::min(k, 1.0f + L.margin / 256.0f);
-        // (while the pause menu is open this frame is drawn again and again: keep what it was made with)
-        else {                                   // 4:3 in the middle of the wide area
+        const float target = (k > 1.001f && L.margin > 0 && scene) ? std::min(k, 1.0f + L.margin / 256.0f) : 1.0f;
+        // From 4:3 to wide the sides open out over 10 frames instead of appearing at once: a white flash on a 4:3
+        // screen straight into a fight (the globe, the challenger card) grew into the wide fight with a jump. Back
+        // to 4:3 is at once (the screen it goes to has nothing meant to be seen at its sides). Once per game frame:
+        // while the pause menu is open the same frame is drawn again and again.
+        static float shown = 1.0f;
+        static uint32_t shown_frame = ~0u;
+        if (hw_frame_number() != shown_frame) {
+            shown_frame = hw_frame_number();
+            if (target <= 1.001f || target < shown) shown = target;
+            else shown = std::min(target, shown + (target - 1.0f) / 10.0f);
+        }
+        wide = shown;
+        if (wide <= 1.001f) {                    // 4:3 in the middle of the wide area
+            wide = 1.0f;
             const int w43 = vh * 4 / 3;
             if (w43 < vw) { vx += (vw - w43) / 2; vw = w43; }
+        } else if (wide < target - 0.001f) {     // opening out: this much of the width, centred
+            const int ww = (int)(vh * 4.0f / 3.0f * wide + 0.5f);
+            if (ww < vw) { vx += (vw - ww) / 2; vw = ww; }
         }
     }
 
     g_wide_factor = wide;
+    {   // Diagnostics: FATFURWA_WIDE_LOG=file: one line per frame drawn, "frame wide|4:3 triangles", appended.
+        static FILE* wl = getenv("FATFURWA_WIDE_LOG") ? fopen(getenv("FATFURWA_WIDE_LOG"), "w") : nullptr;
+        if (wl) { fprintf(wl, "%u %s %zu\n", hw_frame_number(), wide > 1.001f ? "wide" : "4:3", ntri); fflush(wl); }
+    }
     // For the next frame the game draws: wide 2D layers when the picture shape is Widescreen, and,
     // with "HUD at the screen edges", how far out to draw the fight display's side parts: the
     // width of the extra picture on each side, in arcade pixels. Only when this frame went wide,

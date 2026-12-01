@@ -14,7 +14,7 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 
 **[Download](../../releases)** · [Install](#install) · [How to play](#how-to-play) · [Controls](#controls) · [The menu](#the-menu) · [Playing online](#playing-online-experimental) · [Troubleshooting](#troubleshooting)
 
-<img src="docs/images/fight_fire.png" alt="Terry against Mai at the waterfall, widescreen and enhanced graphics" width="820">
+<img src="docs/images/fight_geese.png" alt="Terry against Geese in his dojo, widescreen and enhanced graphics" width="820">
 
 </div>
 
@@ -66,8 +66,8 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
 
 <div align="center">
-<img src="docs/images/cosmic_bowling.png" alt="Cosmic Bowling" width="400"> <img src="docs/images/sunset.png" alt="Joe's sunset stage" width="400">
-<img src="docs/images/raiden.png" alt="Against Raiden" width="400"> <img src="docs/images/geese.png" alt="The final fight with Geese" width="400">
+<img src="docs/images/mai.png" alt="Against Mai at the waterfall" width="400"> <img src="docs/images/joe.png" alt="Against Joe at sunset" width="400">
+<img src="docs/images/yamazaki.png" alt="Against Yamazaki" width="400"> <img src="docs/images/ko.png" alt="A K.O. in Geese's dojo" width="400">
 </div>
 
 ## The game

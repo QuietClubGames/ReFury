@@ -27,6 +27,7 @@ void settings_defaults(Settings* s) {
     s->unlock_xiangfei = 1;        // like ReBuriki's "Unlock Silber": on unless the player wants the arcade's roster
     s->online_delay = 2;
     s->online_port = 7600;
+    s->menu_style = 2;             // Tabs: the owner's choice for the default (2026-12-04)
 }
 
 int settings_quality_scale(int q) {
@@ -70,7 +71,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"unlock_xiangfei", offsetof(Settings, unlock_xiangfei), 0, 1},
     {"step_buttons", offsetof(Settings, step_buttons), 0, 1},
-    {"menu_style", offsetof(Settings, menu_style), 0, 1},
+    {"pause_menu_style", offsetof(Settings, menu_style), 0, 2},   // (was "menu_style": renamed so every install starts on Tabs once)
     {"menu_mouse", offsetof(Settings, menu_mouse), 0, 1},
     {"save_slot", offsetof(Settings, save_slot), 1, 8},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},

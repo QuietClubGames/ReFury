@@ -164,7 +164,7 @@ Set it up on the Controls page.
 **LB** into the background, **RB** into the foreground. D + up / down still works. They are on by default;
 **Controls → Show: Step buttons** switches them off or moves them to other buttons or keys.
 
-<img src="docs/images/controls.png" alt="The Controls page, showing the step buttons" width="420" align="right">
+<img src="docs/images/controls.png" alt="The Controls page" width="420" align="right">
 
 ### Keyboard
 
@@ -204,36 +204,32 @@ letterboxed scenes) stay 4:3 in the middle. Three more settings sit at the botto
 
 ## The menu
 
-<img src="docs/images/menu_list.png" alt="The pause menu, choosing a section" width="420" align="right">
+<img src="docs/images/menu_list.png" alt="The pause menu: the sections as tabs across the top, the Picture page open" width="420" align="right">
 
 Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
-is open. The sections are down the left, with one of the fighters' pictures (made from your ROMs) in the strip.
-
-It works in two steps: choose a section, go in, change things, come back. While you choose, the section's
-settings show dimmed on the right; once you go in, they light up.
+is open. The sections are tabs across the top; the chosen section's settings are on the right, with one of the
+fighters' pictures (made from your ROMs) faded in behind them.
 
 | | Controller | Keyboard | Mouse (System > Menu mouse) |
 |---|---|---|---|
-| Choose a section | D-pad or stick up / down | Arrow keys | Click it |
-| Go in | A (or right) | Enter | Click it |
-| Choose a setting / change it | Up / down, then left / right or A | Arrows, Enter | Point at it, click (‹ › step a value) |
-| Come back to the sections | B | Esc | Right click |
-| Jump to the next section | LB / RB | Q / E | |
-| Back to the game | B on the sections, or Start | Esc on the sections, or Tab | Click RESUME |
+| Change section (tab) | LB / RB | Q / E | Click the tab |
+| Choose a setting | D-pad or stick up / down | Arrow keys up / down | Point at it |
+| Change it | Left / right, or A | Left / right, Enter | Click (‹ › step a value) |
+| Back to the game | B or Start | Esc or Tab | Right click, or click RESUME |
 
 Hold **Y** (**P** on the keyboard) to **peek**: the menu fades away and the paused fight shows full size with the
 settings as they are now; let go and the menu comes back where it was.
 
-Prefer the old way, where LB / RB change the section and the settings are chosen straight away? **System >
-Menu style: Quick**.
+Prefer a different layout? **System > Menu style** also has **Two steps** (the sections down the left: choose
+one, press A to go in, B to come back) and **Quick** (the sections down the left, LB / RB to change them).
 
 <br clear="right">
 
-<img src="docs/images/menu.png" alt="The Picture page, with the screen filter's preview card" width="400"> <img src="docs/images/peek.png" alt="Peek: the menu faded away, the paused fight full size" width="400">
+<img src="docs/images/menu.png" alt="The Picture page, with the screen filter's preview card on the left" width="400"> <img src="docs/images/peek.png" alt="Peek: the menu faded away, the paused fight full size" width="400">
 <img src="docs/images/sound.png" alt="The Sound page" width="400"> <img src="docs/images/system.png" alt="The System page" width="400">
 <img src="docs/images/quit.png" alt="The Quit box" width="400">
 
-*Left to right: choosing a screen filter shows the paused fight through it on a card; holding Y (P) to peek;
+*Left to right: choosing a screen filter shows the paused fight through it on a big card on the left; holding Y (P) to peek;
 the Sound page; the System page; the Quit box.*
 
 | Section | What's there |
@@ -243,7 +239,7 @@ the Sound page; the System page; the Quit box.*
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter (with a preview card showing the paused fight close up through it), frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter; widescreen: health bars, fight flashes, sides on 4:3 screens |
 | **Sound** | Volume, mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
 | **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons, sticks, dead zone, save state buttons, restore defaults |
-| **System** | Free play, region, language, Unlock Li Xiangfei, the arcade's fight settings (below), the arcade's operator menu, pause in the background, Menu style, Menu mouse |
+| **System** | Free play, region, language, Unlock Li Xiangfei, the arcade's fight settings (below), the arcade's operator menu, pause in the background, Menu style (Tabs, Two steps, Quick), Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 

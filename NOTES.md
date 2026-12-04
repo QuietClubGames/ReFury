@@ -1076,3 +1076,20 @@ The owner found the second press before replacing a filled slot (with the questi
 annoying, and chose "Never ask": X / F5 on the SAVES page saves at once, filled slot or not, like quick save.
 Deleting still asks for a second press. menu.cpp saves_key: the 'X' arming is gone. Sent to all four other
 recomps' sessions the same day.
+
+## 2026-12-04: 0.1.12, the Tabs menu style, now the default
+
+The owner asked for a "horizontal" menu: today's look with the sections as tabs across the top. System > Menu
+style is now Two steps / Quick / Tabs. Tabs works as Quick (LB / RB or Q / E change the section, rows at once,
+B closes) and is drawn by draw_tab_band: a red band with PAUSE, the game's name, the PAUSED tag and the 8 tabs
+(gold slanted bar gliding between them, LB / RB clickable at the ends, HEAD font if CAT doesn't fit, e.g. 4:3).
+No strip down the left; the panel sits lower (TAB_BAND + 32) without its title (the tab names it), rows from
+py + 84. The character art is faded INSIDE the settings panel, behind the rows, clipped to the panel's shape (the
+owner's choice: first tried on the left, the owner wanted it in the panel). The filter preview card goes on the left,
+up to 700 wide with half the slant. The save cards move up (y0 py + 96).
+Tabs is the default (owner, after seeing it in all five recomps), for earlier installs too: settings_defaults sets
+menu_style = 2 and the ini key is now pause_menu_style, so an old "menu_style = 0" is ignored once (checked: a
+settings.ini with it opens in Tabs). Built in all five recomps the same day (ReSho 64's Picture sub-tabs become a
+Display | Widescreen switch at the top of the rows in Tabs). README pictures retaken in Tabs over a fight
+(--input-script "600=coin1;610=;700=p1start;710=;900=p1b1;910=" --menu-test-at 5800, normal speed: with
+--no-throttle the 45-frame shot catches the menu still sliding in).

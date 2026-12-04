@@ -372,7 +372,7 @@ are kept. To uninstall: Windows Settings > Apps, or Uninstall.exe in the install
 HOW TO PLAY
 -----------
 The game boots like the arcade machine. Insert a coin, then press Start (with Free play on, in the menu's
-Game page, Start alone is enough). A second player can join by putting in a coin and pressing their Start.
+System page, Start alone is enough). A second player can join by putting in a coin and pressing their Start.
 
 The cabinet has a stick and four buttons:
   A  weak slash        B  strong slash        C  kick
@@ -391,22 +391,38 @@ Xbox-style controllers: the first one connected is player 1, the second is playe
 
 THE MENU
 --------
-Back + Start on a controller, or Tab / Esc on the keyboard. The game pauses while it is open.
+Back + Start on a controller, or Tab / Esc on the keyboard. The game pauses while it is open. The sections
+are down the left. Choose one with the D-pad or the arrow keys, press A / Enter to go in, B / Esc to come
+back to the sections (B / Esc there goes back to the game). LB / RB (Q / E) jump from section to section.
+System > Menu style: Quick is the old way (LB / RB change the section, the settings are chosen straight away).
+System > Menu mouse: the mouse works the menu (point, click, right click to go back, the wheel to scroll).
+Hold Y (P on the keyboard) to peek: the menu fades away and the paused fight shows full size with your settings.
 
-  Display   window / borderless / full screen, window size, monitor, picture shape (4:3, stretch,
-            whole-number scale, widescreen), where the health bars sit in widescreen, enhanced or
-            original graphics, quality, screen filter, frame pacing, graphics card, frame-rate counter
-  Audio     volume, mute
-  Controls  control scheme, keys and controller buttons, sticks, dead zone, restore defaults
-  Game      free play; language / region: Japan, USA, World or Korea (applies after a restart)
-  Rules     the arcade operator's settings: difficulty, rounds to win (1 player and versus), continue,
-            violence level (3 = red blood, the default here; 1 and 2 = a white splash, the arcade's
-            default outside Japan), sound in the title demo, credit counter, one coin for versus
-  Online    experimental: host a game, join one by address, input delay, leave
-  System    resume, the arcade's own operator menu, restart, quit
+  Resume       straight back to the game
+  Save states  8 save state slots with a picture of each moment: A / Enter load, X / F5 save, Y / Delete
+               delete (F1 or Back + Y opens this page straight from the game)
+  Picture      window / borderless / full screen, window size, monitor, picture shape (4:3, stretch,
+               whole-number scale, widescreen), widescreen choices, enhanced or original graphics,
+               quality, screen filter (a card shows the paused fight through it), frame pacing, graphics
+               card, frame-rate counter
+  Sound        volume, mute, sound in the background, sound output (Automatic or a device of your choice)
+  Controls     control scheme, keys and controller buttons, sticks, dead zone, the save state buttons,
+               restore defaults
+  System       free play; language / region: Japan, USA, World or Korea (applies after a restart); the
+               arcade operator's settings: difficulty, rounds to win, violence, sound in the title demo;
+               the arcade's own operator menu; pause in the background (the game stands still while
+               another window is in front; not online); Menu style; Menu mouse
+  Online       experimental: host a game, join one by address, input delay, leave
+  Quit         a small box: back to the game, restart the game, or quit to the desktop
 
 Other keys: Alt+Enter or F11 window / full screen; F9 enhanced graphics on / off; F2 the arcade's Test
 button; 9 the arcade's Service button.
+
+Save states, while playing: F5 or Back + RB quick save, F8 or Back + LB quick load, F6 / F7 or Back + D-pad
+left / right choose the slot, F4 or Back + LT undo the last load. They are kept when you quit, and are off in
+online play. On a controller, Back on its own still puts a coin in (when you let go of it). Change any of
+these keys and buttons in the menu: Controls > Show: Save states (the hold button can be Start instead of
+Back, for controllers without one).
 
 Enhanced graphics redraw the 3D on your graphics card at your screen's resolution. Widescreen shows more
 of the arena at the sides in fights; the title, the select screens and other flat screens stay 4:3.
@@ -433,10 +449,13 @@ YOUR FILES (in the install folder)
   settings.ini    the menu's settings
   controls.ini    keys, controller buttons and schemes (the comments at its top explain it)
   nvram.bin       the arcade's own save memory: operator settings and records
+  saves           save states (slot1.state ... slot8.state, undo.state). A new version of the game
+                  can't load the ones made by an older version.
   fatfurwa.log      what happened in the last run (fatfurwa.old.log is the run before)
   setup.log       what Setup did
 
-To start completely fresh, delete settings.ini, controls.ini and nvram.bin while the game is closed.
+To start completely fresh, delete settings.ini, controls.ini, nvram.bin and the saves folder while the
+game is closed.
 
 
 IF SOMETHING GOES WRONG

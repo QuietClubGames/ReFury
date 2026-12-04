@@ -16,6 +16,7 @@ struct FeOptions {
     const char* shot_frames = nullptr; // --shot-frames N,N-M,...: ...and on these frames (ranges allowed)
     const char* shot_dir = nullptr;    // --shot-dir DIR: ...as DIR/shot_NNNNN.bmp
     const char* test_keys = nullptr;   // --test-keys "N:key,...": simulated key presses at displayed frame N
+    bool test_run = false;             // --frames and the other test options: never wait for the window's focus
 };
 
 // Before hw_init: loads settings.ini and controls.ini from the exe's folder.

@@ -25,8 +25,9 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 > ReFury's own code and the open-source tools it uses.
 
 > [!TIP]
-> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**). Inside the menu the mouse
-> works too: point at something to choose it, click to change it.
+> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**). Choose a section with the
+> D-pad or arrow keys, **A** / **Enter** to go in, **B** / **Esc** to come back. The mouse can work it too
+> (System > Menu mouse).
 
 > [!WARNING]
 > **This is an early test release.** In automated tests every fighter plays through arcade mode to their
@@ -44,6 +45,7 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 - [Controls](#controls)
 - [Widescreen](#widescreen)
 - [The menu](#the-menu)
+- [Save states](#save-states)
 - [Arcade settings](#arcade-settings)
 - [Playing online (experimental)](#playing-online-experimental)
 - [Your files](#your-files)
@@ -59,8 +61,10 @@ An unofficial PC version of SNK's 1998 Hyper Neo Geo 64 arcade fighting game.
 | **Sharper 3D** | The fighters and arenas are redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
 | **Widescreen** | Fights fill a 16:9 screen with more of each arena at the sides, with the health bars where the arcade put them or at the screen edges. Flashes and full-screen effects fill the width too. |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines or a CRT look. |
-| **Li Xiangfei unlocked** | The hidden fighter is on the select screen, on by default (menu, Game page). |
+| **Li Xiangfei unlocked** | The hidden fighter is on the select screen, on by default (menu, System page). |
 | **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, Saturn and Genesis adapters, arcade sticks (through SDL). The Neo Geo layout on the face buttons, the **sidestep on the bumpers**, a second ready-made layout and full remapping. |
+| **Save states** | 8 slots with a picture of each moment, quick save and load from the keyboard or the controller, and undo for a load. See [Save states](#save-states). |
+| **A pause menu** | Everything above in one place, with a controller, the keyboard or the mouse; hold one button to peek at the game behind it. See [The menu](#the-menu). |
 | **Arcade settings in a menu** | Free play, difficulty, timer speed, damage, rounds to win, violence, language, region and the rest of the operator's options. |
 | **Online play (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
@@ -122,7 +126,7 @@ whether to keep your settings, and removes only the game's own files.
 ## How to play
 
 1. Start the game from its shortcut. It boots like the arcade machine, into the intro and the title.
-2. **Insert a coin**, then press **Start**. With **Free play** on (menu, Game page), Start alone is enough.
+2. **Insert a coin**, then press **Start**. With **Free play** on (menu, System page), Start alone is enough.
 3. Pick your fighter and fight. A second player can join at any time with their own coin and Start.
 
 The cabinet has a stick and four buttons: **A** punch, **B** kick, **C** strong attack, and **D**, which with
@@ -182,11 +186,11 @@ Esc cancels. **Restore defaults** puts both players back on the original keys an
 
 ## Widescreen
 
-<img src="docs/images/widescreen.png" alt="The Widescreen page" width="420" align="right">
+<img src="docs/images/widescreen.png" alt="The Picture page with the widescreen settings" width="420" align="right">
 
-Set **Display → Picture shape** to **Widescreen** (it needs Enhanced graphics). Fights then fill a 16:9 screen
+Set **Picture → Picture shape** to **Widescreen** (it needs Enhanced graphics). Fights then fill a 16:9 screen
 and show more of each arena; screens the arcade drew for 4:3 only (the title, the select screen, the intro's
-letterboxed scenes) stay 4:3 in the middle. The **Widescreen** page has:
+letterboxed scenes) stay 4:3 in the middle. Three more settings sit at the bottom of the **Picture** page:
 
 - **Health bars**: where the health bars, portraits and power gauges go. **Screen edges** puts them out at the
   corners of the wide picture; **Arcade position** keeps them where the arcade had them, nearer the middle.
@@ -200,31 +204,48 @@ letterboxed scenes) stay 4:3 in the middle. The **Widescreen** page has:
 
 ## The menu
 
-<img src="docs/images/menu.png" alt="The pause menu's Game page" width="420" align="right">
+<img src="docs/images/menu_list.png" alt="The pause menu, choosing a section" width="420" align="right">
 
 Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
-is open. Behind it is one of the fighters' select-screen pictures, made from your ROMs.
+is open. The sections are down the left, with one of the fighters' pictures (made from your ROMs) in the strip.
 
-| | Mouse | Controller | Keyboard |
+It works in two steps: choose a section, go in, change things, come back. While you choose, the section's
+settings show dimmed on the right; once you go in, they light up.
+
+| | Controller | Keyboard | Mouse (System > Menu mouse) |
 |---|---|---|---|
-| Move | Point at a row (or the wheel) | D-pad or stick | Arrow keys |
-| Choose / change | Click (‹ › step a value back and forth) | A | Enter |
-| Back | Right click | B | Esc |
-| Switch pages | Click the page's name | LB / RB | Q / E |
-| Close | Right click | Start | Tab |
+| Choose a section | D-pad or stick up / down | Arrow keys | Click it |
+| Go in | A (or right) | Enter | Click it |
+| Choose a setting / change it | Up / down, then left / right or A | Arrows, Enter | Point at it, click (‹ › step a value) |
+| Come back to the sections | B | Esc | Right click |
+| Jump to the next section | LB / RB | Q / E | |
+| Back to the game | B on the sections, or Start | Esc on the sections, or Tab | Click RESUME |
+
+Hold **Y** (**P** on the keyboard) to **peek**: the menu fades away and the paused fight shows full size with the
+settings as they are now; let go and the menu comes back where it was.
+
+Prefer the old way, where LB / RB change the section and the settings are chosen straight away? **System >
+Menu style: Quick**.
 
 <br clear="right">
 
-| Page | What's there |
+<img src="docs/images/menu.png" alt="The Picture page, with the screen filter's preview card" width="400"> <img src="docs/images/peek.png" alt="Peek: the menu faded away, the paused fight full size" width="400">
+<img src="docs/images/sound.png" alt="The Sound page" width="400"> <img src="docs/images/system.png" alt="The System page" width="400">
+<img src="docs/images/quit.png" alt="The Quit box" width="400">
+
+*Left to right: choosing a screen filter shows the paused fight through it on a card; holding Y (P) to peek;
+the Sound page; the System page; the Quit box.*
+
+| Section | What's there |
 |---|---|
-| **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter, frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter |
-| **Widescreen** | Health bars, fight flashes, sides on 4:3 screens |
-| **Audio** | Volume, mute |
-| **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons, sticks, dead zone, restore defaults |
-| **Game** | Free play, region, language, Unlock Li Xiangfei |
-| **Rules** | The arcade's fight settings (below) |
+| **Resume** | Straight back to the fight |
+| **Save states** | 8 slots with a picture of each moment |
+| **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter (with a preview card showing the paused fight close up through it), frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter; widescreen: health bars, fight flashes, sides on 4:3 screens |
+| **Sound** | Volume, mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
+| **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons, sticks, dead zone, save state buttons, restore defaults |
+| **System** | Free play, region, language, Unlock Li Xiangfei, the arcade's fight settings (below), the arcade's operator menu, pause in the background, Menu style, Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
-| **System** | Resume, the arcade's operator menu, restart, quit |
+| **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 
 | Key | Does |
 |---|---|
@@ -233,11 +254,32 @@ is open. Behind it is one of the fighters' select-screen pictures, made from you
 | F2 | The arcade's Test button (operator menu) |
 | 9 | The arcade's Service button |
 
+## Save states
+
+<img src="docs/images/saves.png" alt="The Save states page with three slots filled" width="420" align="right">
+
+Save the fight at any moment and go back to it later, even after closing the game. There are **8 slots**, each
+with a small picture of the moment and the date.
+
+| | Keyboard | Controller |
+|---|---|---|
+| Quick save (into the chosen slot) | F5 | Back + RB |
+| Quick load (from the chosen slot) | F8 | Back + LB |
+| Choose the slot | F6 / F7 | Back + D-pad left / right |
+| Undo a load (press again to redo) | F4 | Back + LT |
+| Open the Save states page | F1 | Back + Y |
+
+On the menu's **Save states** page: **A** (Enter) loads the chosen slot, **X** (F5) saves the paused moment into
+it, **Y** (Delete) deletes it. Saving over a filled slot or deleting asks for a second press. The buttons can
+be changed on **Controls > Save states**. Save states are off during online play.
+
+<br clear="right">
+
 ## Arcade settings
 
 The arcade machine had an operator's menu for the owner of the cabinet. ReFury puts its settings on the pause
-menu's **Game** and **Rules** pages and keeps them in the arcade's own save memory, so they agree with the
-original menu (still there: System page, or F2).
+menu's **System** page and keeps them in the arcade's own save memory, so they agree with the
+original menu (still there: System > Arcade operator menu, or F2).
 
 - **Free play**: Start alone begins a game.
 - **Region**: Japan, USA, World or Korea: which of the board's BIOS chips to use (the warning screen, the
@@ -337,7 +379,20 @@ update your graphics driver, and please report it with `fatfurwa.log`.
 <details>
 <summary><b>The game runs slowly.</b></summary>
 
-Set **Quality** to Auto or Performance (Display page).
+Set **Quality** to Auto (Display page): it starts sharp and steps down by itself if your graphics card can't
+keep full speed. On a handheld PC or an older laptop, choose **Low**: the arcade's own resolution with no edge
+smoothing. Original graphics (F9) is lighter still. If it is still slow, please report it with `fatfurwa.log`:
+every 10 seconds it notes the speed and how long the processor and the graphics card took for each frame.
+</details>
+
+<details>
+<summary><b>Steam Deck and Linux.</b></summary>
+
+ReFury is made for Windows, but runs through Steam's Proton. Add `Setup.exe` to Steam as a non-Steam game,
+force a Proton version in its Compatibility settings and install; then do the same for `fatfurwa.exe` in the
+install folder. On the Deck, set **Quality** to Low (or keep Auto), use borderless full screen, and on the OLED
+model set the screen to 60 Hz in the Performance menu so the game's 59.43 frames a second show evenly. Not
+tested on a Deck by us: reports and logs welcome.
 </details>
 
 <details>

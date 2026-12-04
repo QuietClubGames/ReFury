@@ -417,12 +417,17 @@ struct Bindings {
     int scheme[2];             // SCHEME_*
     PadLayout custom[2];
     float deadzone;            // sticks, 0..1 of full deflection
+    // the save state buttons (SS_*): a key, and a controller button with or without a held button
+    int ss_key[SS_COUNT];
+    int ss_hold[SS_COUNT], ss_btn[SS_COUNT];   // SRC_*; hold SRC_NONE = the button on its own
 };
 static Bindings g_b;
 static const char* k_fb_names[FB_COUNT] = {"up", "down", "left", "right", "a", "b", "c", "d", "start", "coin",
                                             "step_back", "step_front"};
 static const char* const k_scheme_names[SCHEME_COUNT] = {"standard", "alternative", "custom"};
 static const char* const k_role_names[ROLE_COUNT] = {"stick", "off"};
+static const char* const k_ss_names[SS_COUNT] = {"quick_save", "quick_load", "slot_prev", "slot_next", "undo_load",
+                                                 "saves_page"};
 
 // The cabinet has a stick and four buttons in a row: A punch, B kick, C strong attack, and D, which with the
 // stick moves the fighter into the background or the foreground (the game's own "How to play" demo).
@@ -461,6 +466,14 @@ static void defaults(Bindings* b) {
     memcpy(b->key[1], p2, sizeof p2);
     for (int pl = 0; pl < 2; pl++) { b->scheme[pl] = SCHEME_STANDARD; b->custom[pl] = k_presets[SCHEME_STANDARD]; }
     b->deadzone = 0.35f;
+    static const int ssk[SS_COUNT] = {VK_F5, VK_F8, VK_F6, VK_F7, VK_F4, VK_F1};
+    static const int ssb[SS_COUNT] = {SRC_RB, SRC_LB, SRC_DLEFT, SRC_DRIGHT, SRC_LT, SRC_Y};
+    for (int i = 0; i < SS_COUNT; i++) { b->ss_key[i] = ssk[i]; b->ss_hold[i] = SRC_BACK; b->ss_btn[i] = ssb[i]; }
+}
+
+static int pad_from_name(const char* tok) {
+    for (auto& n : k_pad_names) if (!_stricmp(tok, n.name)) return n.src;
+    return -1;
 }
 
 static char* trim(char* s) {
@@ -493,6 +506,28 @@ static void load(Bindings* b, const char* path) {
             if (sscanf(val, "%f", &dz) == 1 && dz > 0.05f && dz < 0.95f) b->deadzone = dz;
             continue;
         }
+        // save state buttons: quick_save_key = F5   quick_save_pad = BACK RB  (or one button, or none)
+        bool ss_line = false;
+        for (int i = 0; i < SS_COUNT && !ss_line; i++) {
+            const size_t n = strlen(k_ss_names[i]);
+            if (strncmp(key, k_ss_names[i], n) || key[n] != '_') continue;
+            ss_line = true;
+            if (!strcmp(key + n + 1, "key")) {
+                const int vk = key_from_name(val);
+                if (vk >= 0 && !key_reserved(vk)) b->ss_key[i] = vk;
+            } else if (!strcmp(key + n + 1, "pad")) {
+                int t[2] = {0, 0}, nt = 0;
+                bool ok = true;
+                for (char* tok = strtok(val, " ,+\t"); tok; tok = strtok(nullptr, " ,+\t")) {
+                    const int src = pad_from_name(tok);
+                    if (src < 0 || nt == 2) ok = false;
+                    else t[nt++] = src;
+                }
+                if (ok && nt == 1) { b->ss_hold[i] = SRC_NONE; b->ss_btn[i] = t[0]; }
+                if (ok && nt == 2 && t[0] != t[1]) { b->ss_hold[i] = t[0]; b->ss_btn[i] = t[1]; }
+            }
+        }
+        if (ss_line) continue;
         int pl = 0;
         char rest[32];
         if (sscanf(key, "p%d_%31s", &pl, rest) != 2 || pl < 1 || pl > 2) continue;
@@ -554,7 +589,9 @@ static void save(const Bindings* b, const char* path) {
                "#   when the menu's Controls > Step buttons is on (settings.ini: step_buttons = 1).\n"
                "# scheme: standard, alternative or custom. The _pad and _stick lines are the custom layout.\n"
                "# left_stick / right_stick: stick (it is the arcade stick) or off.\n"
-               "# Fixed: Esc / Tab menu, F2 Test, 9 Service, F11 or Alt+Enter full screen.\n\n");
+               "# Fixed: Esc / Tab menu, F2 Test, 9 Service, F11 or Alt+Enter full screen.\n"
+               "# Save states: <action>_key, and <action>_pad = a button, or a held button and a button (BACK RB),\n"
+               "#   or none. Actions: quick_save quick_load slot_prev slot_next undo_load saves_page.\n\n");
     for (int pl = 0; pl < 2; pl++) {
         fprintf(f, "p%d_scheme = %s\n", pl + 1, k_scheme_names[b->scheme[pl] % SCHEME_COUNT]);
         for (int t = 0; t < FB_COUNT; t++) {
@@ -569,7 +606,14 @@ static void save(const Bindings* b, const char* path) {
         fprintf(f, "p%d_left_stick = %s\n", pl + 1, k_role_names[b->custom[pl].stick[0] % ROLE_COUNT]);
         fprintf(f, "p%d_right_stick = %s\n\n", pl + 1, k_role_names[b->custom[pl].stick[1] % ROLE_COUNT]);
     }
-    fprintf(f, "stick_deadzone = %.2f\n", b->deadzone);
+    fprintf(f, "stick_deadzone = %.2f\n\n", b->deadzone);
+    auto pad_word = [](int src) { for (auto& k : k_pad_names) if (k.src == src) return k.name; return "none"; };
+    for (int i = 0; i < SS_COUNT; i++) {
+        fprintf(f, "%s_key = %s\n", k_ss_names[i], key_name(b->ss_key[i], false));
+        if (!b->ss_btn[i]) fprintf(f, "%s_pad = none\n", k_ss_names[i]);
+        else if (b->ss_hold[i]) fprintf(f, "%s_pad = %s %s\n", k_ss_names[i], pad_word(b->ss_hold[i]), pad_word(b->ss_btn[i]));
+        else fprintf(f, "%s_pad = %s\n", k_ss_names[i], pad_word(b->ss_btn[i]));
+    }
     fclose(f);
 }
 
@@ -580,17 +624,26 @@ void bind_set_deadzone_percent(int p) { g_b.deadzone = (float)p / 100.0f; bind_s
 // Remappable actions: player * 16 + FB_*.
 static int action_pl(int action) { return action / 16 & 1; }
 static int action_fb(int action) { const int t = action % 16; return t < FB_COUNT ? t : 0; }
+static int ss_of(int action) { const int i = action - SS_ACTION; return i >= 0 && i < SS_COUNT ? i : -1; }
 int bind_pad_count(int action) {
+    if (const int i = ss_of(action); i >= 0) return !g_b.ss_btn[i] ? 0 : g_b.ss_hold[i] ? 2 : 1;
     int list[SRC_COUNT];
     return pad_list(layout(action_pl(action)).pad[action_fb(action)], list);
 }
 const char* bind_pad_at(int action, int i) {
+    if (const int s = ss_of(action); s >= 0) {
+        if (!g_b.ss_btn[s]) return pad_src_name(SRC_NONE);
+        return pad_src_name(g_b.ss_hold[s] && i == 0 ? g_b.ss_hold[s] : g_b.ss_btn[s]);
+    }
     int list[SRC_COUNT];
     const int n = pad_list(layout(action_pl(action)).pad[action_fb(action)], list);
     return i >= 0 && i < n ? pad_src_name(list[i]) : pad_src_name(SRC_NONE);
 }
 const char* bind_pad_name(int action) { return bind_pad_at(action, 0); }
-const char* bind_key_name(int action) { return key_name(g_b.key[action_pl(action)][action_fb(action)], true); }
+const char* bind_key_name(int action) {
+    if (const int s = ss_of(action); s >= 0) return key_name(g_b.ss_key[s], true);
+    return key_name(g_b.key[action_pl(action)][action_fb(action)], true);
+}
 // A controller button pressed while remapping: one that is already on this control comes off it; another is
 // added. 1 added, 0 taken off, -1 the control is full. (The scheme becomes Custom.)
 int bind_toggle_pad(int action, int src) {
@@ -609,9 +662,20 @@ void bind_set_pad(int action, int src) {
     editable(action_pl(action)).pad[action_fb(action)] = 1u << src;
     bind_save();
 }
-void bind_clear_pad(int action) { editable(action_pl(action)).pad[action_fb(action)] = 0; bind_save(); }
+void bind_clear_pad(int action) {
+    if (const int s = ss_of(action); s >= 0) { g_b.ss_hold[s] = g_b.ss_btn[s] = SRC_NONE; bind_save(); return; }
+    editable(action_pl(action)).pad[action_fb(action)] = 0; bind_save();
+}
 int bind_set_key(int action, int vk) {
     if (key_reserved(vk) || vk <= 0 || vk > 255) return 0;
+    if (const int s = ss_of(action); s >= 0) {
+        for (int pl = 0; pl < 2; pl++) for (int t = 0; t < FB_COUNT; t++) if (g_b.key[pl][t] == vk) return 0;
+        for (int i = 0; i < SS_COUNT; i++) if (i != s && g_b.ss_key[i] == vk) g_b.ss_key[i] = 0;   // it moves here
+        g_b.ss_key[s] = vk;
+        bind_save();
+        return 1;
+    }
+    for (int i = 0; i < SS_COUNT; i++) if (g_b.ss_key[i] == vk) return 0;
     g_b.key[action_pl(action)][action_fb(action)] = vk;
     bind_save();
     return 1;
@@ -625,6 +689,62 @@ void bind_set_stick(int index, int v) {
 int bind_scheme(int player) { return g_b.scheme[player & 1]; }
 void bind_set_scheme(int player, int v) {
     g_b.scheme[player & 1] = v < 0 || v >= SCHEME_COUNT ? SCHEME_STANDARD : v;
+    bind_save();
+}
+
+// ---- the save state buttons
+int bind_ss_key(int ss) { return ss >= 0 && ss < SS_COUNT ? g_b.ss_key[ss] : 0; }
+void bind_ss_pad(int ss, int* hold, int* btn) {
+    *hold = ss >= 0 && ss < SS_COUNT ? g_b.ss_hold[ss] : 0;
+    *btn = ss >= 0 && ss < SS_COUNT ? g_b.ss_btn[ss] : 0;
+}
+static const char* friendly_pad(int src) {
+    static const char* n[SRC_COUNT] = {"", "Up", "Down", "Left", "Right", "Start", "Back", "LS", "RS",
+                                       "LB", "RB", "A", "B", "X", "Y", "LT", "RT"};
+    return src > 0 && src < SRC_COUNT ? n[src] : "";
+}
+const char* bind_ss_text(int ss, int pad) {
+    static char buf[4][32];
+    static int k;
+    char* b = buf[k++ & 3];
+    b[0] = 0;
+    if (ss < 0 || ss >= SS_COUNT) return b;
+    if (!pad) { if (g_b.ss_key[ss]) snprintf(b, 32, "%s", key_name(g_b.ss_key[ss], true)); }
+    else if (g_b.ss_btn[ss] && g_b.ss_hold[ss]) snprintf(b, 32, "%s + %s", friendly_pad(g_b.ss_hold[ss]), friendly_pad(g_b.ss_btn[ss]));
+    else if (g_b.ss_btn[ss]) snprintf(b, 32, "%s", friendly_pad(g_b.ss_btn[ss]));
+    return b;
+}
+static bool game_uses(int src) {
+    for (int pl = 0; pl < 2; pl++)
+        for (int t = 0; t < FB_COUNT; t++) {
+            if (t >= FB_ARCADE && !g_settings.step_buttons) continue;
+            if (layout(pl).pad[t] & (1u << src)) return true;
+        }
+    return false;
+}
+int bind_set_ss_pad(int ss, int hold, int btn) {
+    if (ss < 0 || ss >= SS_COUNT || btn <= 0 || btn >= SRC_COUNT || hold < 0 || hold >= SRC_COUNT || hold == btn) return 0;
+    for (int i = 0; i < SS_COUNT; i++)                  // another save state button on the same buttons loses them
+        if (i != ss && g_b.ss_btn[i] == btn && g_b.ss_hold[i] == hold) g_b.ss_hold[i] = g_b.ss_btn[i] = SRC_NONE;
+    g_b.ss_hold[ss] = hold;
+    g_b.ss_btn[ss] = btn;
+    bind_save();
+    int warn = 0;
+    if (!hold && game_uses(btn)) warn |= 1;
+    if (hold && hold != SRC_BACK && hold != SRC_START && game_uses(hold)) warn |= 2;
+    return warn;
+}
+int bind_ss_hold(void) {
+    for (int i = 0; i < SS_COUNT; i++) if (g_b.ss_btn[i] && g_b.ss_hold[i]) return g_b.ss_hold[i];
+    return SRC_NONE;
+}
+void bind_set_ss_hold(int src) {
+    if (src <= 0 || src >= SRC_COUNT) return;
+    for (int i = 0; i < SS_COUNT; i++)
+        if (g_b.ss_btn[i] && g_b.ss_hold[i]) {
+            if (g_b.ss_btn[i] == src) g_b.ss_btn[i] = g_b.ss_hold[i];   // (swap rather than lose the button)
+            g_b.ss_hold[i] = src;
+        }
     bind_save();
 }
 
@@ -688,6 +808,39 @@ static void test_hold(bool* raw, int16_t* lx, int16_t* rx) {
     }
 }
 
+// The save state buttons (fe_menu_host.cpp) are a button held with another (Back + RB by default), or one on its own.
+// While a hold button is down the game doesn't see it, nor the buttons that go with it, nor Start / Back (the menu
+// is Back + Start); when it's let go with nothing pressed alongside, the game gets a short press of it (Back alone
+// still puts a coin in, Start alone still starts). A button that is a save state button on its own is the save
+// state's only (the menu says so when it's chosen).
+static uint32_t back_chords(int pl, uint32_t held) {
+    static uint32_t prev[2], down[2], used[2], pulse_bits[2];
+    static int pulse[2];
+    const uint32_t newly = held & ~prev[pl];
+    prev[pl] = held;
+    uint32_t mask = 0;
+    for (int s = 1; s < SRC_COUNT; s++) {
+        const uint32_t h = 1u << s;
+        uint32_t chord = 0;
+        for (int i = 0; i < SS_COUNT; i++) if (g_b.ss_btn[i] && g_b.ss_hold[i] == s) chord |= 1u << g_b.ss_btn[i];
+        if (!chord) continue;
+        chord |= ((1u << SRC_START) | (1u << SRC_BACK)) & ~h;
+        if (held & h) {
+            if (!(down[pl] & h)) { down[pl] |= h; used[pl] &= ~h; }
+            if (newly & chord) used[pl] |= h;
+            mask |= chord | h;
+        } else if (down[pl] & h) {
+            down[pl] &= ~h;
+            if (!(used[pl] & h)) { pulse_bits[pl] |= h; pulse[pl] = 3; }   // a few frames: the game counts the press
+        }
+    }
+    for (int i = 0; i < SS_COUNT; i++) if (g_b.ss_btn[i] && !g_b.ss_hold[i]) mask |= 1u << g_b.ss_btn[i];
+    held &= ~mask;
+    if (pulse[pl] > 0) { pulse[pl]--; held |= pulse_bits[pl]; }
+    else pulse_bits[pl] = 0;
+    return held;
+}
+
 // A player's controller: its buttons, and any stick that is not switched off as the arcade stick.
 static void pad_bits(const PadLayout& L, uint32_t held, const int16_t sx[2], const int16_t sy[2], bool* b) {
     for (int t = 0; t < FB_COUNT; t++) if (held & L.pad[t]) b[t] = true;
@@ -713,7 +866,7 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
             int16_t sx[2] = {pad ? pad->lx : (int16_t)0, pad ? pad->rx : (int16_t)0};
             int16_t sy[2] = {pad ? pad->ly : (int16_t)0, pad ? pad->ry : (int16_t)0};
             if (pl == 0) test_hold(raw[0], &sx[0], &sx[1]);
-            pad_bits(layout(pl), pad ? held_sources(pad) : 0, sx, sy, raw[pl]);
+            pad_bits(layout(pl), back_chords(pl, pad ? held_sources(pad) : 0), sx, sy, raw[pl]);
             // The step buttons (Controls > Step buttons): D with the stick up or down in one press. The game only
             // sees its own controls, so online play needs nothing for this.
             if (g_settings.step_buttons && (raw[pl][FB_STEP_BACK] || raw[pl][FB_STEP_FRONT])) {

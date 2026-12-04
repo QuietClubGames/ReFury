@@ -32,6 +32,7 @@ bool netplay_is_host(void);
 void netplay_frame(void* recomp_ctx, const void* site, bool in_irq);
 // Where the game's part of the native stack starts (main.cpp, run_game): saved states include everything below it.
 void netplay_set_stack_top(void* top);
+uintptr_t netplay_stack_top(void);     // (also used by save files, savefile.cpp)
 // input.cpp: the two players' controls for the frame that is starting (bit i = control i of input.cpp's list).
 void netplay_frame_inputs(uint16_t bits[2]);
 // The agreed clock: seconds since 1970 as the host's local time, advancing with the frame number.

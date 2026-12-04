@@ -500,6 +500,7 @@ bool netplay_replaying(void) { return n.replaying; }
 bool netplay_is_host(void) { return n.host; }
 int64_t netplay_clock(uint32_t frame) { return n.clock + (int64_t)(frame / 60); }
 void netplay_set_stack_top(void* top) { g_stack_top = (uintptr_t)top; }
+uintptr_t netplay_stack_top(void) { return g_stack_top; }
 void netplay_frame_inputs(uint16_t bits[2]) { bits[0] = n.frame_in[0]; bits[1] = n.frame_in[1]; }
 
 void netplay_sound_command(uint32_t latch) {

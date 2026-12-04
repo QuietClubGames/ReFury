@@ -62,6 +62,10 @@ static inline void picture_rect_wide(int cw, int ch, int* x, int* y, int* w, int
 
 // ---- overlay renderer (fe_ui_d3d11.cpp) ----
 void ui_d3d_render(int w, int h);
+// The filter preview card (uip_preview): the size in pixels the menu drew it at last frame (0 x 0 when it
+// didn't), and the picture made for it (fe_d3d11.cpp, before the overlay is drawn).
+void ui_d3d_preview_size(int* w, int* h);
+ID3D11ShaderResourceView* d3d_preview_srv(void);
 void ui_d3d_release(void);
 int  ui_d3d_failed(void);
 extern float g_ui_fps;
@@ -71,6 +75,8 @@ void video_apply_display(int mode, int window_size, int monitor);   // DISPLAY_*
 void video_window_size(int index, int* w, int* h);                 // client size of a window-size choice, for the picture shape in use
 int  video_monitor_count(void);
 const char* video_monitor_name(int index);
+bool video_pop_mouse(int* ev, float* x, float* y);   // next queued mouse event over the menu (ui.h UI_MOUSE_*)
+void video_pointer_refresh(void);   // show or hide the pointer when the menu's need for it changes
 int  video_pop_key(void);              // next queued key press: VK code, | KEY_REPEAT for auto-repeat; 0 if none
 int  video_menu_drawable(void);        // 0: no Direct3D, the menu can't be shown
 void video_set_pacing(int pacing);     // PACING_*
@@ -110,6 +116,16 @@ void bind_set_deadzone_percent(int p);
 void bind_save(void);
 const char* pad_src_name(int src);
 bool keys_bound_held(void);                // any key a player uses is held (for the after-menu block)
+// The save state buttons, remappable too (Controls > Show: Save states). Action numbers SS_ACTION + SS_*; each has
+// one key and, on the controller, a button on its own or held button + button (hold = SRC_NONE: on its own).
+enum { SS_SAVE, SS_LOAD, SS_PREV, SS_NEXT, SS_UNDO, SS_PAGE, SS_COUNT };
+enum { SS_ACTION = 32 };
+int  bind_ss_key(int ss);                  // VK code, 0 none
+void bind_ss_pad(int ss, int* hold, int* btn);
+const char* bind_ss_text(int ss, int pad); // "Back + RB" / "F5" (for hints), "" if nothing
+int  bind_set_ss_pad(int ss, int hold, int btn);   // returns a warning bit set: 1 the game also uses btn, 2 the game uses hold
+int  bind_ss_hold(void);                   // the hold button most save state buttons use: SRC_*
+void bind_set_ss_hold(int src);            // every save state button that has a hold button gets this one
 
 // ---- menu host (fe_menu_host.cpp) ----
 void menu_host_init(void);
@@ -120,3 +136,24 @@ int  menu_host_capturing(void);
 void menu_host_cancel_capture(void);
 extern int g_test_pulse;                   // frames left of a simulated operator Test-button press
 extern bool g_no_save;                     // tests: don't write settings.ini / controls.ini
+
+// ---- save states for the player (fe_slots.cpp) ----
+enum { NUM_SLOTS = 8 };
+void slots_init(void);
+void slots_frame(void);                     // once per displayed frame: what the last save or load did
+bool slots_picture_wanted(void);            // the presenter hands the next frame drawn to slots_take_picture
+void slots_take_picture(const uint8_t* bgra, int pitch, int w, int h, float aspect);
+int  slots_allowed(void);                   // not during online play
+int  slots_selected(void);                  // the quick slot, 1-8
+void slots_step(int dir);                   // the next or previous slot becomes the quick slot
+void slots_quick_save(void);
+void slots_quick_load(void);
+void slots_undo(void);
+int  slot_state(int n);                     // SAVEFILE_* (savefile.h)
+const char* slot_when(int n);
+int  slot_has_picture(int n);
+void slot_save(int n);
+void slot_load(int n);
+void slot_delete(int n);
+void fe_settings_changed(void);             // apply g_settings and save them (fe_menu_host.cpp)
+void fe_hold_paused(void);                  // the menu's pause loop, until it closes or asks for a save or load

@@ -819,6 +819,8 @@ u32 m_fbscroll0() { return hw_phys_words(0x30000008)[0]; }
 // The 3D shown is the frame finished at the previous vblank (g_3d_shown), not the one being drawn: see
 // video_swap_3d.
 static u16 g_3d_shown[512 * 512];
+static bool g_shown_has_3d = true;       // g_3d_shown was drawn (else it's empty: Enhanced drew the picture)
+bool g_picture_has_3d = true;            // the same, for the picture made this frame (video_picture_has_3d)
 void draw_3d_layer() {
     const u16 palbase = ((m_tcram[0x4c / 4] >> 16) & 1) ? 0x800 : 0x000;
     const int ysize = g_visarea.max_y - g_visarea.min_y;
@@ -1566,6 +1568,8 @@ void save_bmp(const std::string& path) {
 
 } // namespace
 
+bool video_picture_has_3d(void) { return g_picture_has_3d; }
+
 uint16_t g_color_buffer_3d[512 * 512];
 const uint32_t* video_framebuffer() { return g_bitmap; }
 
@@ -1736,7 +1740,10 @@ extern "C" void video_frame(void) {
     // The high-resolution renderer needs the picture split around the 3D layer, plus this
     // frame's 3D triangles (taken before the vblank clear below). Rendering only: game state
     // and the 512 x VIDEO_H picture are unchanged either way.
-    const bool hd = !g_video_cfg.headless && fe_setting_enhanced();
+    // (Also when the picture has no 3D of its own, drawn the old way: just after Enhanced was switched off, see
+    // the end of this function, the high-resolution renderer still draws that frame.)
+    const bool hd = !g_video_cfg.headless && (fe_setting_enhanced() || !g_shown_has_3d);
+    g_picture_has_3d = g_shown_has_3d;
     log_video_state();
     dump_sprites();
     {
@@ -1786,7 +1793,11 @@ extern "C" void video_frame(void) {
     // fade from black and loads the scene's first palette bank, and with the 3D shown straight away (MAME)
     // the new scene flashed on screen for a frame in the old palettes. NOTES.md, "the flash at the cut".
     memcpy(g_3d_shown, g_color_buffer_3d, sizeof g_3d_shown);
+    g_shown_has_3d = video3d_software();
     if (hd) video3d_hd_snapshot();
+    // The next frame's 3D is drawn the old way only if the high-resolution renderer won't draw the picture:
+    // Original graphics, a test run without a window, or that renderer just failed.
+    video3d_set_software(g_video_cfg.headless || !fe_setting_enhanced() || !hd3d_drew_last_frame());
     // MAME screen_vblank: at the start of vblank, clear the 3D buffers if tcram 0x50 bit 16 is set.
     if ((m_tcram[0x50 / 4] >> 16) & 1) video3d_clear();
 }

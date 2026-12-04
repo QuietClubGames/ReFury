@@ -878,6 +878,46 @@ A player report: a Mayflash Saturn adapter and a Retro-Bit Genesis pad weren't s
   correctly wait); a Setup install puts both files next to the game and the installed game uses them; fingerprint
   A2E8033754231F52; netplay test PASS. Not tested: an actual Saturn / Genesis / PlayStation pad (none here).
 
+## 2026-12-03: slow Enhanced mode on weak graphics (the Steam Deck report)
+
+A Quiver review of ReSho 64 (same Enhanced renderer as here): "very slow on Steamdeck OLED" in Enhanced mode,
+even with everything turned down. Reading the code found why turning it down didn't help:
+- Every quality drew with 4x MSAA, and the smallest preset (Performance, 2x = 1024 lines) is more than the
+  Deck's 800-line screen. Auto was just the window's resolution: the menu said it "steps down if it ever can't",
+  but nothing measured anything.
+- In Enhanced mode the 3D was still also drawn by the software rasteriser (video3d drawShaded) into the 512x512
+  buffer, a picture nobody looked at.
+
+Changes:
+- **Low 1x** preset: 512 lines, no anti-aliasing. Stored as quality=6 (QUALITY_LOW) so older settings.ini files
+  keep their choice; the menu lists it second (menu.cpp k_quality_order).
+- **Auto really steps down** (hd3d.cpp auto_step_tick): D3D11 timestamp queries around the renderer's work (a
+  ring of 4, read back without waiting). Every 2 s after a 1 s settle: card time over 12.5 ms, or over 8 ms with
+  6+ of 120 frames late, steps down: 4x AA, 2x, none, 3/4 and 1/2 of the resolution (never below 512 lines).
+  Without timestamps, 12+ late frames alone. Never steps back up while running (no see-saw); picking a preset
+  and Auto again starts sharp. Out of video memory in Auto also steps down instead of giving up.
+- **No software 3D while Enhanced draws the picture** (video3d_set_software, decided in video_frame). Headless
+  runs, Original graphics, and a frame after Enhanced failed still draw it. Just after Enhanced is switched off
+  (F9, or the menu) the picture shown has no software 3D yet, so that frame is still drawn by the
+  high-resolution renderer (video_picture_has_3d, fe_d3d11). Checked: F9 in the intro, every frame around the
+  switch whole.
+- **Log lines** (fe_window.cpp): at start "system: Windows | Proton / Wine, processor, threads" (Wine found by
+  ntdll's wine_get_version); every 10 s of play "[perf] fps, late frames, game ms, drawing ms, graphics card
+  ms, Enhanced size / AA / quality / filter / shape". advapi32 added to both link lines (RegGetValueA).
+- README: "The game runs slowly" and a new "Steam Deck and Linux" entry.
+
+Tested: fingerprint A2E8033754231F52, netplay test PASS; windowed with FATFURWA_FORCE_WARP=1 (Windows' software
+renderer as a stand-in for a weak card): Auto went from 4x to 2x after "the graphics card needed 21.9 ms a frame
+(43 of 120 frames late)". Not tested on a Steam Deck.
+
+**Graphics card changes straight away** (same day). The setting used to need Restart game. Now present() sees
+the setting differ from the card Direct3D was started on and runs the lost-device path on purpose (fe_window.cpp
+switch_gpu): d3d_shutdown, d3d_init on the chosen card; the renderers rebuild on the new device by themselves.
+If that card fails, the previous one is started again and the setting goes back (with a message). Tests:
+FATFURWA_GPU_AT="frame:card,..." sets the setting at displayed frames. Checked on this PC (RTX 5070 Ti and the
+i7's UHD 770): 5070 Ti -> UHD 770 -> automatic -> UHD 770 mid-intro, picture whole after each; a switch costs one
+pause of up to ~0.25 s.
+
 ### Parked: the PlayStation version (SLUS-01001)
 
 The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work stays on the arcade game:
@@ -893,3 +933,139 @@ The owner has the USA disc. Looked at on 2026-11-26 and set aside so the work st
   Adding them would mean converting PS1 models and animation and carrying their moves into the arcade
   engine. Whether the PS1's move data uses the same format as the arcade's decides the cost; worth
   checking once the port runs. Not planned for now.
+- **2026-12-04, looked again (parked until the releases are out):** the owner wants first to compare Mr. Karate
+  with the arcade's fighters, to judge the PS1 models. The disc packs almost everything in `GAME.DAT` (91 MB): a
+  table of (sector, size) pairs at its start, 543 entries; fighter-sized entries are ~300-400 KB, often in pairs of
+  equal size. `MENU.BIN` lists Mr.KARATE, DUCK KING and Mr. Karate's ending. DuckStation is installed at
+  F:\NonSteam\PS1\duckstation-windows-x64-release. Plan given to the owner: (1) side-by-side pictures from DuckStation
+  and ReFury (Terry vs Terry, Mr. Karate next to arcade fighters), 1-2 h; (2) pull the bare models out of GAME.DAT
+  and draw them with shape counts, half a day to 2 days; (3) adding them to ReFury, weeks and uncertain.
+
+## 2026-12-03: 0.1.6, save states in files (8 slots with pictures)
+
+What the player gets: the menu's SAVES page (4 x 2 cards: picture, slot, date; A / Enter load, X / F5 save,
+Y / Delete delete, a second press before replacing or deleting), F1 or Back + Y to open it from the game,
+quick save F5 / Back + RB, quick load F8 / Back + LB, F6 / F7 or Back + D-pad left / right to choose the slot,
+F4 / Back + LT to undo the last load (pressed again it puts the load back). Files in `saves\` next to the exe,
+about 1.5 MB each; Uninstall keeps them unless the player chooses to delete their settings. Off in online play.
+Design chosen by the owner on 2026-12-03 (D:\Recomp Shared\TRACKER.md, SAVE-SLOTS.md).
+
+**The hard part: a state that works in the next run.** Online play's rollback states hold the native stack and
+registers (the recompiled game is native code), and those hold addresses that only mean something in the run
+that made them. Saves can't be limited to one "safe" place either: frames end at many different places in the
+recompiled code (FATFURWA_SITES=file logs them: the top place covers only 1278 of 5000 frames). So
+`runtime/savefile.cpp` saves the native stack from run_game's frame down plus the registers, and makes the
+addresses in them valid again:
+- the program is linked without ASLR (`-Wl,--disable-dynamicbase`, in build_recomp.ps1 and Setup's
+  build_from_rom.py), so return addresses stay put;
+- the machine's memory regions are put at fixed addresses from 0x10000000000 (pagestate.cpp `place`);
+- the stack moves between runs: every 8-byte word of the saved stack and registers that points into the
+  old stack (or, should Windows refuse the fixed addresses, the old program or memory regions) is moved by
+  the same distance. Then the stack is copied into place from a scratch stack and RtlRestoreContext carries
+  on in `capture()`, as a rollback does.
+- The sound chip object is saved as raw bytes and held pointers to its sample ROM and RAM buffers (heap): on
+  load it now keeps this run's buffers (L7A1045::keep_buffers). That was the one crash found.
+- A file names the program it came from (a hash of its code): any rebuild or update makes older saves
+  "Older version: can't load" (the stack holds return addresses into the old code). They show dimmed with
+  their picture.
+
+Tests (all identical to the uninterrupted run, RAM fingerprint A2E8033754231F52 at frame 5000): saves at 10
+places from frame 500 to 4900, each loaded in a fresh run, normally, with the stack moved
+(FATFURWA_STACK_SHIFT=n) and with the memory moved (FATFURWA_ARENA_SHIFT=n): 30 of 30. Loading backwards,
+twice in a run, saving after a load; with sound on; the installed copy on F:. `FATFURWA_STATEFILE=save:N:path`
+or `load:N:path` (several, `;`) does it at the end of frame N. Netplay test PASS. In the window
+(--test-keys with F-key codes 70-77): quick save, slot change, quick load, undo, the SAVES page; screenshots
+checked. Not tested on a real controller: the Back combinations, and the coin now going in when Back is let go
+(only if nothing else was pressed with it; while Back is held the game doesn't see the D-pad, bumpers, LT, Y or
+Start). Not built yet from the agreed design: the strip on Start for pads without Back or bumpers.
+
+## 2026-12-03: 0.1.7, save state buttons can be changed
+
+Controls > Show: Save states. Each of the six save state actions (quick save, quick load, previous / next
+slot, undo load, SAVES page) has one key and a controller button on its own or held button + button; plus a
+"Hold button" row (Back, Start, LS, RS) that moves every pair to another hold button (Start for pads without
+Back). Kept in controls.ini (`quick_save_key = F5`, `quick_save_pad = back rb`, ...). Code: fe_input.cpp
+(`ss_*` in Bindings, `bind_set_ss_pad`, `back_chords` now works for any hold button: while it's down the game
+doesn't see it, its partner buttons, Start or Back; let go alone, the game gets a 3-frame press of it),
+fe_menu_host.cpp (`ss_do`, pairs fire before lone buttons, the capture for SS actions: first button let go alone
+= on its own, a second pressed while the first is held = the pair). Rules: a save state key can't be a player's
+key and the other way round; two save state actions on the same buttons: the older loses them; a lone button the
+game also uses gives a warning (the game stops seeing it). F1, F4-F8 are no longer reserved keys.
+Hints (SAVES page, the "Loaded" pop-up) show the current buttons. Tested: the Controls rows (screenshot), a
+quick save moved to P (P saved, F5 did nothing). Not tested: a real controller.
+
+## 2026-12-03: 0.1.8, the new pause menu (design A)
+
+The owner chose design A from mockups (work/mockups/menu/). A slanted strip in the game's colours down the left
+(product.h MENU_STRIP / MENU_ACCENT / MENU_ACCENT2 / MENU_INK; ReFury red and gold) with a big italic PAUSE, the
+game's name, and the sections listed with symbols (RESUME, SAVE STATES, PICTURE = Display + Widescreen, SOUND,
+CONTROLS, GAME = Game + Rules, ONLINE, SYSTEM); LB / RB or Q / E change section, up / down the rows as before.
+The chosen section's settings sit in a slanted panel on the right; button hints in a bar along the bottom.
+A fighter from the game's own art (menu_art.cpp, a different one each time) sits inside the strip, drawn in the
+strip's colours (dark parts darker, light parts lighter: mode 4 in fe_ui_d3d11.cpp's shader) and cut off at the
+strip's slanted edge (owner, 2026-12-03: "if the portrait extends beyond the red area, it's cut off").
+New drawing: uip_skew (parallelograms: the shape test runs in unslanted coordinates, so the shader needed no new
+shape code), uip_art_toned, uip_art_faded; fonts UI_FONT_CAT / HUGE (italic) and ICON; the glyph atlas is 2048 x
+2048 now. ui.h UI_PAGE_* follow the new sections (menu-test names: resume saves display audio controls game
+online system; "widescreen" and "rules" still work). Not done: the live preview of the screen filter.
+
+## 2026-12-04: 0.1.9, the menu in two steps, QUIT, Menu mouse
+
+The owner found LB / RB for a list that runs down the screen unnatural, and asked for: choose a section with
+the D-pad, A to go in (the list steps back, the page lights up), B to come back. Agreed design: D:\Recomp
+Shared\TRACKER.md, section 3b (all the recomps copy it).
+- Two steps (menu.cpp g_focus, animated g_fx): choosing a section, the page shows as a dimmed preview (no row
+  lit, grey title, grey border); inside, the other sections fade, the chosen one turns into a dark bar with a
+  gold edge and gold letters, and the panel gets its gold border and a soft glow. A or right goes in (the bar
+  flashes), B / Esc comes back, B / Esc on the list goes back to the game, Start / Tab from anywhere. LB / RB
+  (Q / E) still jump sections, as a shortcut. The menu opens on the list, on the last section used; the saves
+  button (Back + Y / F1) opens straight inside SAVE STATES.
+- System > **Menu style**: Two steps (default) or Quick (the old way: LB / RB sections, rows at once).
+- Sections: RESUME, SAVE STATES, PICTURE, SOUND, CONTROLS, **SYSTEM** (the old GAME page: free play, region,
+  language, Li Xiangfei, the rules, plus the arcade operator menu, Menu style, Menu mouse: the owner's name for
+  it), ONLINE, **QUIT**. RESUME has no page: A goes back to the game and the panel slides away while it is
+  chosen. QUIT opens a small box: Back to the game (chosen first) / Restart game (not online) / Quit to desktop.
+  The old SYSTEM page and its second Resume are gone; "Press again to quit" with it.
+- System > **Menu mouse** (off by default): copied from ReBusters 2nd. fe_window.cpp queues mouse events in the
+  menu's units while the menu is open and the setting is on; the pointer shows over the menu until a controller
+  button is pressed, and is hidden over the game in full screen as before (video_pointer_refresh asks Windows
+  again when that changes). Clicking a section goes into it; clicking the dimmed page goes into it and chooses
+  that row; pointing at a row on a lit page chooses it; arrows, sliders, cards (a second click loads), hints in
+  the bottom bar and the Quit box's choices are clickable; right click is B; the wheel is up / down.
+- Help lines now wrap to three lines (the SAVE STATES help ran past the panel).
+Tests: `--menu-test display-list` / `quitbox` / `saves-list` pictures; `--test-keys` runs through the list, into
+SOUND, back, down to QUIT, the box, Restart chosen, back to the game; mouse runs ("N:click@x@y") into SYSTEM
+from its section and into PICTURE from a dimmed row. Not tried on a real controller or by hand with a mouse.
+
+## 2026-12-04: 0.1.10, filter preview, sound in the background, sound output, pause in the background
+
+Four options the owner chose from a list of "genuine value" ideas (no NEW tags: "it's not a shop").
+- Picture > Screen filter: while that row is chosen (inside the page), a slanted card in the gap between the strip
+  and the panel shows the paused game close up through the filter as it is set, captioned with the filter's name
+  (the owner's choice; any row with Item.preview = 1 gets the same card, captioned with its own value). The picture
+  is made by fe_d3d11.cpp draw_preview at the card's exact size in pixels (ui_d3d_preview_size, last frame's),
+  from the clean picture before the menu's darkening (the arcade picture, or the copy of the Enhanced one), at two
+  screen pixels per arcade line from 1080 lines up, centred a little below the middle, so scanlines and the CRT's
+  beams and stripes show as they do full screen. The overlay draws it as mode 5 (cut off along the card's slant).
+  A 4:3 screen has no gap: the card then sits over the strip's edge, clear of the panel, the caption on a dark tag.
+- Sound > Sound in the background (on by default, as before): off makes fe_volume() 0 while the window isn't in
+  front.
+- Sound > Sound output: Automatic (WAVE_MAPPER, follows the Windows default) or one of the waveOut devices, by the
+  whole name Windows shows (Core Audio's friendly name through DRV_QUERYFUNCTIONINSTANCEID; waveOut's own stop at
+  31 letters). Kept as sound_output = NAME in settings.ini; a device that isn't plugged in means Automatic.
+  Changing it closes the sound card and opens the new one straight away (audio_out_set_device).
+- System > Pause in the background (off by default, the owner's choice after trying it on; above Menu style): fe_present_frame holds the game while
+  another window is in front, sound card paused, "Paused while another window is in front" at the top, until the
+  window is in front again. Never online, never in test runs (--frames, --test-keys, --menu-test, --shot-*, which
+  run without the focus). The watchdog and the performance lines treat it like the menu's pause.
+- Tests: `--menu-test filter` (Picture, Screen filter chosen) and `--menu-test "PAGE@Row label"` choose a row.
+Tested: pictures of the card with each filter, Enhanced and Original, full screen and the 4:3 window; three
+devices switched in a test run (log: "sound output: DELL SR (NVIDIA High Definition Audio)"...); a normal run
+paused when a console window came in front. Not heard by ear.
+- **Peek** (the owner's worry: a small card can't show everything, e.g. SamSho 64's widescreen choices): hold Y
+  (P; the middle mouse button with Menu mouse) and the menu fades away (draw_menu's e, the backdrop's darkening
+  and blur) to the paused game full size with the settings as they are; let go and it is back as it was. A tag at
+  the top (PEEK, the chosen row and its value, "Let go of Y to go back to the menu") goes after 1.5 s, so the
+  health bars aren't covered. "Y Peek" / "P Peek" ends the bottom bar; "Hold Y for full screen" is under the
+  filter card. Off on SAVE STATES (Y deletes there), in the Quit box, while typing, while a new button is waited
+  on. Held state read every frame by fe_menu_host (pad_held_all, GetAsyncKeyState). Test: `--menu-test filter-peek`.

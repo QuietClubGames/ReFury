@@ -21,9 +21,12 @@
 //                           with a window; off when headless)
 //     --no-nvram            don't load or save the save memory
 //     --set KEY=VALUE       change a settings.ini value for this run only (not saved)
-//     --menu-test PAGE      tests: at frame --menu-test-at (default 600) open the menu on PAGE (display,
-//                           audio, controls, game, system, capture; add ":pad" for controller hints; or
-//                           "none" / "toast"), save the window's picture to --menu-shot FILE.bmp, quit.
+//     --menu-test PAGE      tests: at frame --menu-test-at (default 600) open the menu on PAGE (resume,
+//                           saves, display, audio, controls, system, online, quit, capture; "PAGE-list"
+//                           for the two-step menu still choosing a section; "quitbox"; add ":pad" for
+//                           controller hints; or "none" / "toast"), save the picture to --menu-shot FILE.bmp,
+//                           quit. With --test-keys, "N:click@x@y" (move, rclick, wheelup, wheeldown) works
+//                           the mouse over the menu, in the menu's units (1080 tall).
 //                           "pause": keep the menu open 4 s, save the picture, close it and carry on.
 //     --shot-frames LIST    with a window: also save the window's picture on these frames (e.g. 5000,5100-5140)
 //     --test-keys "N:key,..."  tests: press keys (esc tab enter up down left right q e f9 f11) at displayed
@@ -197,7 +200,7 @@ int main(int argc, char** argv) {
     bool netplay = false;
     for (int i = 1; i < argc; i++) {
         auto arg = [&](const char* name) { return !strcmp(argv[i], name) && i + 1 < argc; };
-        if (arg("--frames")) cfg.max_frames = (uint32_t)atoi(argv[++i]);
+        if (arg("--frames")) { cfg.max_frames = (uint32_t)atoi(argv[++i]); fe.test_run = true; }
         else if (arg("--ticks-per-frame")) cfg.ticks_per_frame = (uint32_t)atoi(argv[++i]);
         else if (arg("--io-log")) cfg.io_log_limit = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--trace-io")) cfg.trace_io = 1;
@@ -299,6 +302,11 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     start_profiler();
 #endif
+    {   // Tests (save files): FATFURWA_STACK_SHIFT=n starts the game n bytes deeper on the stack, as another run might.
+        const char* e = getenv("FATFURWA_STACK_SHIFT");
+        volatile uint8_t* pad = (volatile uint8_t*)__builtin_alloca(e ? (strtoul(e, nullptr, 10) & ~15ul) + 16 : 16);
+        pad[0] = 0;
+    }
     run_game();
     hw_fatal("game entry point returned");
 }

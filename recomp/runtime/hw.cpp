@@ -9,9 +9,11 @@ extern "C" __declspec(dllimport) unsigned short __stdcall RtlCaptureStackBackTra
 #include "savestate.h"
 #include "netplay.h"
 #include "pagestate.h"
+#include "savefile.h"
 #include "funcs.h"
 
 #include <algorithm>
+extern "C" char __ImageBase;      // the exe's own load address (diagnostics: code sites as offsets)
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
@@ -48,7 +50,7 @@ uint8_t* add_region(uint32_t base, uint32_t size, bool ro, const char* name, uin
     // The large areas the game writes to are watched for writes, so that online play's save states only
     // copy the pages that changed (pagestate.h). The sound board's memory is not part of those states.
     const bool big = !ro && (base == 0x00000000 || base == 0x20000000 || base == 0x20100000 || base == 0x30000000);
-    if (!data) data = big ? pagestate_alloc(size) : (uint8_t*)calloc(1, size);
+    if (!data) data = big ? pagestate_alloc(size) : pagestate_alloc_plain(size);
     g_regions.push_back({base, size, data, ro, name});
     return data;
 }
@@ -496,6 +498,12 @@ extern "C++" void hw_state(StateIO& io, void* recomp_ctx) {
     io.pod(g_in_irq);
 }
 
+// For save files (savefile.cpp): where each memory region is in this run, in a fixed order.
+extern "C++" void hw_region_ranges(std::vector<std::pair<uintptr_t, uintptr_t>>& out) {
+    out.clear();
+    for (const Region& r : g_regions) out.push_back({(uintptr_t)r.data, (uintptr_t)r.size});
+}
+
 void hw_tlb_write(uint32_t index, uint32_t pagemask, uint32_t entryhi, uint32_t phys0, uint32_t phys1) {
     if (index >= 48) hw_fatal("TLB index %u out of range", index);
     g_tlb[index] = {true, pagemask, entryhi & 0xFFFFE000u, phys0, phys1};
@@ -874,6 +882,14 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
         // Save-state test (env FATFURWA_SAVETEST). The place in the recompiled code this frame ended at is
         // where hw_events was called from.
         savestate_frame(ctx, __builtin_return_address(0), g_in_irq);
+        savefile_frame(ctx);         // the player's save states: saved or loaded here, between frames
+        {   // Diagnostics: FATFURWA_SITES=file: per frame, where in the recompiled code it ended (offset in the exe),
+            // the game's stack pointer, and whether inside an interrupt.
+            static FILE* sf = getenv("FATFURWA_SITES") ? fopen(getenv("FATFURWA_SITES"), "w") : nullptr;
+            if (sf) fprintf(sf, "%u %llx %08x %d\n", g_frame,
+                            (unsigned long long)((uintptr_t)__builtin_return_address(0) - (uintptr_t)&__ImageBase),
+                            (uint32_t)((recomp_context*)ctx)->r29, (int)g_in_irq);
+        }
         if (g_cfg.max_frames && g_frame >= g_cfg.max_frames) {
             // Fingerprint of main RAM: two runs with the same inputs must print the same value.
             uint64_t h = 1469598103934665603ull;

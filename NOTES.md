@@ -1069,3 +1069,10 @@ paused when a console window came in front. Not heard by ear.
   health bars aren't covered. "Y Peek" / "P Peek" ends the bottom bar; "Hold Y for full screen" is under the
   filter card. Off on SAVE STATES (Y deletes there), in the Quit box, while typing, while a new button is waited
   on. Held state read every frame by fe_menu_host (pad_held_all, GetAsyncKeyState). Test: `--menu-test filter-peek`.
+
+## 2026-12-04: 0.1.11, saving on the Save states page doesn't ask
+
+The owner found the second press before replacing a filled slot (with the question only in the help line)
+annoying, and chose "Never ask": X / F5 on the SAVES page saves at once, filled slot or not, like quick save.
+Deleting still asks for a second press. menu.cpp saves_key: the 'X' arming is gone. Sent to all four other
+recomps' sessions the same day.

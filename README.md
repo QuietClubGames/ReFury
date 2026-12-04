@@ -270,7 +270,7 @@ with a small picture of the moment and the date.
 | Open the Save states page | F1 | Back + Y |
 
 On the menu's **Save states** page: **A** (Enter) loads the chosen slot, **X** (F5) saves the paused moment into
-it, **Y** (Delete) deletes it. Saving over a filled slot or deleting asks for a second press. The buttons can
+it, **Y** (Delete) deletes it. Saving replaces what's in the slot straight away; deleting asks for a second press. The buttons can
 be changed on **Controls > Save states**. Save states are off during online play.
 
 <br clear="right">

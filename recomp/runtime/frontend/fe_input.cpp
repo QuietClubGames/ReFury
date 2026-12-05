@@ -750,10 +750,24 @@ void bind_set_ss_hold(int src) {
     bind_save();
 }
 
-// Tests: FATFURWA_FAKEKEY=VK (hex) holds that key down from the start, and the game's buttons are logged as they
-// change (the step buttons' Shared buttons setting is checked this way, without a keyboard in front).
-static int fake_key(void) { static int v = -1; if (v < 0) { const char* e = getenv("FATFURWA_FAKEKEY"); v = e ? (int)strtol(e, nullptr, 16) : 0; } return v; }
-static bool key(int vk) { return vk > 0 && (vk == fake_key() || (GetAsyncKeyState(vk) & 0x8000) != 0); }
+// Tests: FATFURWA_FAKEKEY="VK[:FROM-TO],..." (VK in hex, frames of fe_read_host) holds those keys down (from the start
+// if no frames are given), and the game's buttons are logged as they change. Shared buttons and Coin + Start are
+// checked this way, without a keyboard in front.
+static unsigned g_fake_frame;
+static int fake_key(void) { static int on = -1; if (on < 0) on = getenv("FATFURWA_FAKEKEY") != nullptr; return on; }
+static bool fake_down(int vk) {
+    const char* e = getenv("FATFURWA_FAKEKEY");
+    while (e && *e) {
+        char* end;
+        const int v = (int)strtol(e, &end, 16);
+        unsigned a = 0, b = ~0u;
+        if (*end == ':') { a = (unsigned)strtoul(end + 1, &end, 10); if (*end == '-') b = (unsigned)strtoul(end + 1, &end, 10); }
+        if (v == vk && g_fake_frame >= a && g_fake_frame <= b) return true;
+        e = *end == ',' ? end + 1 : nullptr;
+    }
+    return false;
+}
+static bool key(int vk) { return vk > 0 && ((fake_key() && fake_down(vk)) || (GetAsyncKeyState(vk) & 0x8000) != 0); }
 
 bool keys_bound_held(void) {
     if (!video_focused()) return false;
@@ -855,6 +869,36 @@ static void pad_bits(const PadLayout& L, uint32_t held, const int16_t sx[2], con
         if (L.stick[s] == ROLE_STICK) stick_bits(sx[s], sy[s], b);
 }
 
+// Coin + Start on the keyboard opens the menu (arcade cabinets: their encoders send the game keys, no Esc or Tab).
+// So the coin key reaches the game when it is let go (a few frames, as Back alone on a pad), unless Start came
+// with it; Start goes through as usual, except while the coin key is down. menu_host takes the request.
+bool bind_key_held(int vk) { return key(vk); }
+void bind_test_frame(void) { g_fake_frame++; }   // the tests' pretend keys count displayed frames (the menu too)
+static bool g_menu_chord_request;
+bool bind_take_menu_chord(void) { const bool r = g_menu_chord_request; g_menu_chord_request = false; return r; }
+static void coin_start_chord(int pl, bool* raw) {
+    static bool coin_down[2], used[2], latched[2];
+    static int pulse[2];
+    const bool coin = raw[FB_COIN], start = raw[FB_START];
+    raw[FB_COIN] = false;
+    if (latched[pl]) {                                   // after the menu opened: nothing until both are let go
+        if (!coin && !start) latched[pl] = false;
+        raw[FB_START] = false;
+        coin_down[pl] = coin;
+        return;
+    }
+    if (coin && start) {
+        g_menu_chord_request = latched[pl] = used[pl] = true;
+        raw[FB_START] = false;
+        coin_down[pl] = true;
+        pulse[pl] = 0;
+        return;
+    }
+    if (coin) { if (!coin_down[pl]) used[pl] = false; coin_down[pl] = true; }
+    else if (coin_down[pl]) { coin_down[pl] = false; if (!used[pl]) pulse[pl] = 3; }   // the game counts the press
+    if (pulse[pl] > 0) { pulse[pl]--; raw[FB_COIN] = true; }
+}
+
 void fe_read_host(bool p[2][10], bool* service, bool* test) {
     if (!fe_window_active()) pad_poll();       // headless: nobody else polls the controllers
     *service = *test = false;
@@ -865,6 +909,7 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
         if (focused) {
             for (int pl = 0; pl < 2; pl++)
                 for (int i = 0; i < FB_COUNT; i++) raw[pl][i] = key(g_b.key[pl][i]);
+            for (int pl = 0; pl < 2; pl++) coin_start_chord(pl, raw[pl]);
             for (int pl = 0; pl < 2; pl++)          // the same for a step key that is also a game key
                 for (int i = FB_ARCADE; i < FB_COUNT && g_settings.step_give_way; i++)
                     for (int t = 0; t < FB_ARCADE; t++)
@@ -892,7 +937,8 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
                 unsigned m = 0;
                 for (int i = 0; i < FB_ARCADE; i++) m |= (unsigned)p[pl][i] << i;
                 if (m != last[pl]) { last[pl] = m; fe_log("test input p%d: %s%s%s%s%s%s%s%s", pl + 1, m & 1 ? "up " : "", m & 2 ? "down " : "",
-                    m & 4 ? "left " : "", m & 8 ? "right " : "", m & 16 ? "A " : "", m & 32 ? "B " : "", m & 64 ? "C " : "", m & 128 ? "D " : ""); }
+                    m & 4 ? "left " : "", m & 8 ? "right " : "", m & 16 ? "A " : "", m & 32 ? "B " : "", m & 64 ? "C " : "", m & 128 ? "D " : "");
+                    if (m & 0x300) fe_log("test input p%d frame %u: %s%s", pl + 1, g_fake_frame, m & 0x100 ? "start " : "", m & 0x200 ? "coin" : ""); }
             }
         }
     }

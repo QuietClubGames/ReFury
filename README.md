@@ -166,7 +166,7 @@ Set it up on the Controls page.
 If you give a step button's button to an attack too (say D on RB), **Shared buttons: Just the attack** (the
 default) makes it do only the attack; **Attack and step** does both.
 
-**Arcade cabinets:** with **System → Game buttons in the menu** (on by default) the keys and buttons you set
+**Arcade cabinets:** press **Coin + Start** together to open the menu (for cabinets with no Esc or Tab key). With **System → Game buttons in the menu** (on by default) the keys and buttons you set
 for playing also work the pause menu: the stick moves, A chooses, B goes back, C and D change section, Start
 returns to the game.
 
@@ -212,7 +212,7 @@ letterboxed scenes) stay 4:3 in the middle. Three more settings sit at the botto
 
 <img src="docs/images/menu_list.png" alt="The pause menu: the sections as tabs across the top, the Picture page open" width="420" align="right">
 
-Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
+Press **Tab** or **Esc** on the keyboard, **Back + Start** on a controller, or **Coin + Start** on an arcade cabinet. The game pauses while the menu
 is open. The sections are tabs across the top; the chosen section's settings are on the right, with one of the
 fighters' pictures (made from your ROMs) faded in behind them.
 

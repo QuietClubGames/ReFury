@@ -1110,3 +1110,18 @@ Display | Widescreen switch at the top of the rows in Tabs). README pictures ret
   Step key = V (= D): Just the attack gives "D", Attack and step "down D", a step key of its own "down D".
   Menu: --test-keys 56 (V, P1's D) moved Controls -> System, 46 (F, P2 down) moved down the rows; with
   `--set menu_game_buttons=0` neither did anything. Not tested: either with a real controller or arcade stick.
+
+## 2026-12-05: 0.1.14, Coin + Start opens the menu (arcade cabinets)
+
+The owner asked for it after 0.1.13 (tracker 6h): cabinets' key encoders send only the game keys, so there was no
+way to open the menu. fe_input.cpp `coin_start_chord()`, per player on the keyboard keys: the coin key reaches the
+game when let go (3-frame pulse, as Back alone on a pad) unless Start came while it was down; Start goes through
+except while coin is down; both down -> `bind_take_menu_chord()`, menu_host opens the menu, both keys hidden
+until both are let go. Pads keep Back + Start.
+Tests (`FATFURWA_FAKEKEY` now takes "VK:FROM-TO,..." and logs start / coin with the frame): coin alone -> coin at
+release (frame 111, again at 161); coin then start -> menu, neither reached the game; start then coin -> start at
+100, then the menu; P2 (6 + 2) -> menu. Not tried on a real cabinet encoder.
+- Guard (from ReSho 64): with Game buttons in the menu, a game Start key-down doesn't close the menu while that
+  player's coin key is held, so the chord's own Start can't shut the menu it opened. Tested with real key-downs
+  (--test-keys 31) while the pretend coin was held: menu stayed open; Start after coin was let go closed it.
+  The pretend keys now count displayed frames (`bind_test_frame` from menu_host_frame), so they work while paused.

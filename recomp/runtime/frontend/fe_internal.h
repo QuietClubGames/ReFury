@@ -122,6 +122,9 @@ enum { SS_SAVE, SS_LOAD, SS_PREV, SS_NEXT, SS_UNDO, SS_PAGE, SS_COUNT };
 enum { SS_ACTION = 32 };
 // a player's game control (FB_*): its keyboard key, its controller buttons (SRC_* bits). The menu's game buttons.
 int  bind_game_key(int pl, int fb);
+bool bind_take_menu_chord(void);
+bool bind_key_held(int vk);
+void bind_test_frame(void);        // a key held now (with the tests' pretend keys)   // Coin + Start was pressed on the keyboard: open the menu
 uint32_t bind_game_pad(int pl, int fb);
 int  bind_ss_key(int ss);                  // VK code, 0 none
 void bind_ss_pad(int ss, int* hold, int* btn);

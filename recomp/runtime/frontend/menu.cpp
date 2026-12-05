@@ -143,6 +143,7 @@ static int bind_action(const Item* it) { return it->binding >= 32 ? it->binding 
 ACCESS(online_delay, online_delay)
 ACCESS(unlock_xiangfei, unlock_xiangfei)
 ACCESS(step_buttons, step_buttons)
+ACCESS(step_give_way, step_give_way)
 static int online(void) { return H->online_active(); }
 static int offline(void) { return !H->online_active(); }
 static int can_join(void) { return offline() && g_settings.online_address[0]; }
@@ -216,6 +217,7 @@ static const char* const k_scheme[] = {"Standard", "Alternative", "Custom"};
 static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over", "Step buttons", "Save states"};
 static const char* const k_hold[] = {"Back", "Start", "Left stick click", "Right stick click"};
 static const char* const k_offon[] = {"Off", "On"};
+static const char* const k_give_way[] = {"Attack and step", "Just the attack"};
 static const char* const k_difficulty[] = {"Easy", "Normal", "Hard", "Hardest"};
 static const char* const k_matches[] = {"1 round", "2 rounds", "3 rounds", "4 rounds", "5 rounds"};
 static const char* const k_speed[] = {"Slow", "Normal", "Fast"};
@@ -231,6 +233,8 @@ static const char* const k_menu_style[] = {"Two steps", "Quick", "Tabs"};
 static int g_focus;             // two-step menu: 0 choosing a section on the left, 1 inside its page
 static int get_menu_style(void) { return g_settings.menu_style; }
 static void set_menu_style(int v) { g_settings.menu_style = v; g_focus = 1; H->settings_changed(); }
+static int get_menu_game_buttons(void) { return g_settings.menu_game_buttons; }
+static void set_menu_game_buttons(int v) { g_settings.menu_game_buttons = v; H->settings_changed(); }
 static int get_menu_mouse(void) { return g_settings.menu_mouse; }
 static void set_menu_mouse(int v) { g_settings.menu_mouse = v; H->settings_changed(); }
 static void act_reset_binds(void) { H->reset_bindings(); ui_toast("Keys and buttons restored to the defaults"); }
@@ -321,6 +325,7 @@ static const Item k_controls[] = {
     SLIDERV("Stick dead zone", "How far a stick must move before it counts.", get_deadzone, set_deadzone, 10, 90, 5, view_rest),
     // this port's extras: the sidestep in one press
     CHOICEV("Step buttons", "One button for each way of the sidestep, which the arcade does with D and the stick up or down (that still works). On by default: LB into the background, RB into the foreground.", get_step_buttons, set_step_buttons, k_offon, view_steps),
+    CHOICEV("Shared buttons", "When a step button is also one of your game controls (say RB is both D and Step into foreground). Just the attack: it only does the game control. Attack and step: it does both, so D on RB also steps.", get_step_give_way, set_step_give_way, k_give_way, view_steps_on),
     BINDV("Step into background", "Presses D with the stick up: your fighter sidesteps into the background.", 10, view_steps_on),
     BINDV("Step into foreground", "Presses D with the stick down: your fighter sidesteps towards the foreground.", 11, view_steps_on),
     // the save state buttons (both players and the keyboard share them)
@@ -357,6 +362,7 @@ static const Item k_system[] = {
     TOGGLE_EN("Pause in the background", "The game stands still while another window is in front, and carries on when you come back. Not during online play.", get_bg_pause, set_bg_pause, offline),
     // this menu
     CHOICE("Menu style", "Two steps: choose a section on the left, A to go in, B to come back. Quick: LB / RB change the section and the settings are chosen straight away. Tabs: as Quick, with the sections as tabs across the top, the preview bigger and the art beside the settings.", get_menu_style, set_menu_style, k_menu_style, nullptr),
+    TOGGLE("Game buttons in the menu", "For arcade cabinets: the keys and buttons you set for playing also work this menu. The stick moves, A chooses, B goes back, C and D change section, Start returns to the game. The usual menu keys and buttons still work.", get_menu_game_buttons, set_menu_game_buttons),
     TOGGLE("Menu mouse", "Shows the mouse pointer while this menu is open: point and click to choose, right click goes back, the wheel scrolls.", get_menu_mouse, set_menu_mouse),
 };
 // Online play (netplay.cpp). Hosting and joining restart the game: both players' machines start from power on

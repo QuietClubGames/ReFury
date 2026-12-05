@@ -120,6 +120,9 @@ bool keys_bound_held(void);                // any key a player uses is held (for
 // one key and, on the controller, a button on its own or held button + button (hold = SRC_NONE: on its own).
 enum { SS_SAVE, SS_LOAD, SS_PREV, SS_NEXT, SS_UNDO, SS_PAGE, SS_COUNT };
 enum { SS_ACTION = 32 };
+// a player's game control (FB_*): its keyboard key, its controller buttons (SRC_* bits). The menu's game buttons.
+int  bind_game_key(int pl, int fb);
+uint32_t bind_game_pad(int pl, int fb);
 int  bind_ss_key(int ss);                  // VK code, 0 none
 void bind_ss_pad(int ss, int* hold, int* btn);
 const char* bind_ss_text(int ss, int pad); // "Back + RB" / "F5" (for hints), "" if nothing

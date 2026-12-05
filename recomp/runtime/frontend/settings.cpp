@@ -23,10 +23,12 @@ void settings_defaults(Settings* s) {
     s->bg_pause = 0;               // off: the owner doesn't want the game stopping by itself (System page to turn on)
     s->region = REGION_USA;        // English by default; Japanese stays selectable
     s->save_slot = 1;
+    s->step_give_way = 1;          // a button set to an attack too does just the attack (GitHub ReFury #1)
     s->step_buttons = 1;           // the sidestep on the bumpers (Standard scheme: LB / RB); D + up / down works too
     s->unlock_xiangfei = 1;        // like ReBuriki's "Unlock Silber": on unless the player wants the arcade's roster
     s->online_delay = 2;
     s->online_port = 7600;
+    s->menu_game_buttons = 1;      // arcade cabinets: the menu answers to the game's own buttons (GitHub ReSho64 #3)
     s->menu_style = 2;             // Tabs: the owner's choice for the default (2026-12-04)
 }
 
@@ -71,8 +73,10 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"unlock_xiangfei", offsetof(Settings, unlock_xiangfei), 0, 1},
     {"step_buttons", offsetof(Settings, step_buttons), 0, 1},
+    {"step_buttons_give_way", offsetof(Settings, step_give_way), 0, 1},
     {"pause_menu_style", offsetof(Settings, menu_style), 0, 2},   // (was "menu_style": renamed so every install starts on Tabs once)
     {"menu_mouse", offsetof(Settings, menu_mouse), 0, 1},
+    {"menu_game_buttons", offsetof(Settings, menu_game_buttons), 0, 1},
     {"save_slot", offsetof(Settings, save_slot), 1, 8},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},
     {"online_port", offsetof(Settings, online_port), 1024, 65535},

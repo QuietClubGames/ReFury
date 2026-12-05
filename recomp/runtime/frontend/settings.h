@@ -33,9 +33,11 @@ struct Settings {
     int mute;
     int bg_sound;         // 1 = the sound carries on while another window is in front, 0 = quiet then
     int bg_pause;         // 1 = the game stops while another window is in front (not online, not in test runs)
+    int step_give_way;    // 1 = a key or button that is also on a game control does only that control, not the step
     int step_buttons;     // 1 = the Controls page's two step controls work (each presses D with up or down)
     int menu_style;       // the pause menu: 0 two steps (choose a section, A to go in, B back), 1 quick (LB / RB sections, rows at once),
                           // 2 tabs (as quick, with the sections as tabs across the top)
+    int menu_game_buttons; // 1 = the players' own game keys and buttons also work the pause menu (stick, A ok, B back, C / D tabs)
     int menu_mouse;       // 1 = the pointer shows over the open pause menu and works it
     int unlock_xiangfei;  // 1 = the hidden fighter Li Xiangfei is on the select screen from the start (hw_set_unlock_xiangfei)
     int region;           // REGION_*: which BIOS the board boots with (the game's language); applies after restart

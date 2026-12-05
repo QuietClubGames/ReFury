@@ -163,6 +163,12 @@ Set it up on the Controls page.
 **Step buttons:** the arcade sidesteps with D and the stick up or down. The step buttons do it in one press:
 **LB** into the background, **RB** into the foreground. D + up / down still works. They are on by default;
 **Controls → Show: Step buttons** switches them off or moves them to other buttons or keys.
+If you give a step button's button to an attack too (say D on RB), **Shared buttons: Just the attack** (the
+default) makes it do only the attack; **Attack and step** does both.
+
+**Arcade cabinets:** with **System → Game buttons in the menu** (on by default) the keys and buttons you set
+for playing also work the pause menu: the stick moves, A chooses, B goes back, C and D change section, Start
+returns to the game.
 
 <img src="docs/images/controls.png" alt="The Controls page" width="420" align="right">
 
@@ -238,8 +244,8 @@ the Sound page; the System page; the Quit box.*
 | **Save states** | 8 slots with a picture of each moment |
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number, widescreen), enhanced or original graphics, quality, screen filter (with a preview card showing the paused fight close up through it), frame pacing (the arcade's 59.43 Hz, or your display's vsync), graphics card, frame-rate counter; widescreen: health bars, fight flashes, sides on 4:3 screens |
 | **Sound** | Volume, mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
-| **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons, sticks, dead zone, save state buttons, restore defaults |
-| **System** | Free play, region, language, Unlock Li Xiangfei, the arcade's fight settings (below), the arcade's operator menu, pause in the background, Menu style (Tabs, Two steps, Quick), Menu mouse |
+| **Controls** | Controller schemes (Standard, Alternative), keys and buttons for each player, step buttons (and Shared buttons), sticks, dead zone, save state buttons, restore defaults |
+| **System** | Free play, region, language, Unlock Li Xiangfei, the arcade's fight settings (below), the arcade's operator menu, pause in the background, Menu style (Tabs, Two steps, Quick), Game buttons in the menu, Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 

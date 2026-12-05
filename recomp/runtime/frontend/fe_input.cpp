@@ -693,6 +693,8 @@ void bind_set_scheme(int player, int v) {
 }
 
 // ---- the save state buttons
+int bind_game_key(int pl, int fb) { return fb >= 0 && fb < FB_COUNT ? g_b.key[pl & 1][fb] : 0; }
+uint32_t bind_game_pad(int pl, int fb) { return fb >= 0 && fb < FB_COUNT ? layout(pl & 1).pad[fb] : 0; }
 int bind_ss_key(int ss) { return ss >= 0 && ss < SS_COUNT ? g_b.ss_key[ss] : 0; }
 void bind_ss_pad(int ss, int* hold, int* btn) {
     *hold = ss >= 0 && ss < SS_COUNT ? g_b.ss_hold[ss] : 0;
@@ -748,7 +750,10 @@ void bind_set_ss_hold(int src) {
     bind_save();
 }
 
-static bool key(int vk) { return vk > 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; }
+// Tests: FATFURWA_FAKEKEY=VK (hex) holds that key down from the start, and the game's buttons are logged as they
+// change (the step buttons' Shared buttons setting is checked this way, without a keyboard in front).
+static int fake_key(void) { static int v = -1; if (v < 0) { const char* e = getenv("FATFURWA_FAKEKEY"); v = e ? (int)strtol(e, nullptr, 16) : 0; } return v; }
+static bool key(int vk) { return vk > 0 && (vk == fake_key() || (GetAsyncKeyState(vk) & 0x8000) != 0); }
 
 bool keys_bound_held(void) {
     if (!video_focused()) return false;
@@ -843,7 +848,9 @@ static uint32_t back_chords(int pl, uint32_t held) {
 
 // A player's controller: its buttons, and any stick that is not switched off as the arcade stick.
 static void pad_bits(const PadLayout& L, uint32_t held, const int16_t sx[2], const int16_t sy[2], bool* b) {
-    for (int t = 0; t < FB_COUNT; t++) if (held & L.pad[t]) b[t] = true;
+    uint32_t game = 0;     // Shared buttons > Just the attack: a button that is on a game control doesn't step too
+    if (g_settings.step_give_way) for (int t = 0; t < FB_ARCADE; t++) game |= L.pad[t];
+    for (int t = 0; t < FB_COUNT; t++) if (held & L.pad[t] & (t >= FB_ARCADE ? ~game : ~0u)) b[t] = true;
     for (int s = 0; s < 2; s++)
         if (L.stick[s] == ROLE_STICK) stick_bits(sx[s], sy[s], b);
 }
@@ -854,10 +861,14 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
     bool blocked = fe_window_active() && menu_host_input_blocked();
     if (!blocked) {
         bool raw[2][FB_COUNT] = {};
-        bool focused = fe_window_active() ? video_focused() : our_process_focused();
+        bool focused = fake_key() || (fe_window_active() ? video_focused() : our_process_focused());
         if (focused) {
             for (int pl = 0; pl < 2; pl++)
                 for (int i = 0; i < FB_COUNT; i++) raw[pl][i] = key(g_b.key[pl][i]);
+            for (int pl = 0; pl < 2; pl++)          // the same for a step key that is also a game key
+                for (int i = FB_ARCADE; i < FB_COUNT && g_settings.step_give_way; i++)
+                    for (int t = 0; t < FB_ARCADE; t++)
+                        if (g_b.key[pl][i] && g_b.key[pl][i] == g_b.key[pl][t]) raw[pl][i] = false;
             *service = key('9');
             *test = key(VK_F2);
         }
@@ -876,6 +887,13 @@ void fe_read_host(bool p[2][10], bool* service, bool* test) {
                 raw[pl][FB_DOWN] = !back;
             }
             for (int i = 0; i < FB_ARCADE; i++) p[pl][i] = raw[pl][i];
+            if (fake_key()) {
+                static unsigned last[2] = {~0u, ~0u};
+                unsigned m = 0;
+                for (int i = 0; i < FB_ARCADE; i++) m |= (unsigned)p[pl][i] << i;
+                if (m != last[pl]) { last[pl] = m; fe_log("test input p%d: %s%s%s%s%s%s%s%s", pl + 1, m & 1 ? "up " : "", m & 2 ? "down " : "",
+                    m & 4 ? "left " : "", m & 8 ? "right " : "", m & 16 ? "A " : "", m & 32 ? "B " : "", m & 64 ? "C " : "", m & 128 ? "D " : ""); }
+            }
         }
     }
     if (g_test_pulse > 0) { g_test_pulse--; *test = true; }

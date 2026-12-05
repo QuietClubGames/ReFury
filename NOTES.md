@@ -1093,3 +1093,20 @@ settings.ini with it opens in Tabs). Built in all five recomps the same day (ReS
 Display | Widescreen switch at the top of the rows in Tabs). README pictures retaken in Tabs over a fight
 (--input-script "600=coin1;610=;700=p1start;710=;900=p1b1;910=" --menu-test-at 5800, normal speed: with
 --no-throttle the 45-frame shot catches the menu still sliding in).
+
+## 2026-12-05: 0.1.13, Shared buttons and Game buttons in the menu (from GitHub issues)
+
+- **Shared buttons** (Controls > Show: Step buttons; settings `step_buttons_give_way`, default 1 = Just the
+  attack). ReFury #1: a player put D on RB, which is also Step into foreground (D + down), so RB did D + down.
+  With it on, a controller button that is on any game control (FB_UP..FB_COIN) doesn't count for the steps
+  (`pad_bits` masks it), and a step key equal to a game key is ignored. Attack and step = the old behaviour.
+- **Game buttons in the menu** (System; `menu_game_buttons`, default 1). ReSho64 #3 (arcade cabinets): each
+  player's game keys also work the open menu: directions move (with key repeat), A ok, B back, C / D previous /
+  next section, Start closes. The menu's own keys (arrows, Enter, Space, Esc, Backspace, Tab, F5, S, Delete,
+  Q, E, PgUp, PgDn) always win, so P2's default S still saves on the SAVES page. Controller: a game button on a
+  controller button the menu doesn't already use (not A B X Y LB RB Start Back or the D-pad) works the same way,
+  for arcade sticks whose buttons sit elsewhere. `fe_menu_host.cpp` game_key_in_menu / game_pad_in_menu.
+- Tests: `FATFURWA_FAKEKEY=VK` (hex) holds a key from the start and logs the game's inputs as they change.
+  Step key = V (= D): Just the attack gives "D", Attack and step "down D", a step key of its own "down D".
+  Menu: --test-keys 56 (V, P1's D) moved Controls -> System, 46 (F, P2 down) moved down the rows; with
+  `--set menu_game_buttons=0` neither did anything. Not tested: either with a real controller or arcade stick.

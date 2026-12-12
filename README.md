@@ -383,7 +383,8 @@ update your graphics driver, and please report it with `fatfurwa.log`.
 
 Set **Quality** to Auto (Display page): it starts sharp and steps down by itself if your graphics card can't
 keep full speed. On a handheld PC or an older laptop, choose **Low**: the arcade's own resolution with no edge
-smoothing. Original graphics (F9) is lighter still. If it is still slow, please report it with `fatfurwa.log`:
+smoothing. Original graphics (F9) is lighter still. On an older processor, widescreen fights are the heaviest
+part: **Fight flashes: Arcade 4:3** (Picture page) lightens them. If it is still slow, please report it with `fatfurwa.log`:
 every 10 seconds it notes the speed and how long the processor and the graphics card took for each frame.
 </details>
 

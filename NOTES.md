@@ -1125,3 +1125,27 @@ release (frame 111, again at 161); coin then start -> menu, neither reached the 
   player's coin key is held, so the chord's own Start can't shut the menu it opened. Tested with real key-downs
   (--test-keys 31) while the pretend coin was held: menu stayed open; Start after coin was let go closed it.
   The pretend keys now count displayed frames (`bind_test_frame` from menu_host_frame), so they work while paused.
+
+## 2026-12-12: widescreen lighter on older processors (GitHub ReFury #2), not released yet
+
+Report: i7-2600K + GTX 680, ~30 fps at the round start (blue screen) and the KO explosion, 40-50 in fights, 60 with
+FATFURWA_WIDE2D_OFF=1. Their log: processor-bound (game 18-19 ms against 16.8; graphics card 6 ms), the 2D picture
+9-12.5 ms a frame in Enhanced + widescreen against 3.6-4 in Original.
+- Measured here (FATFURWA_PICPROF=1, new: per step of a widescreen picture every 600 frames): prepare_wide_2d was the
+  biggest part, 1.23 ms of 2.8 in a fight. It drew every tilemap layer in full each frame only so stops_at_edges
+  could look at 8 columns each side of both screen edges.
+- Now: one pass over the lines draws only those edge columns of all four layers (g_edge_probe; draw_tilemap draws
+  strips, tilemap_draw_roz_core_line writes them to g_layer_px[tm]); a layer is drawn in full only if it stops at the
+  edges. Mosaic (the floor, 17DB) is handled: strips start on a block boundary. "pinned" and "blown_up" depend on
+  where the whole line starts, so the core line gets line_min_x.
+- Every kind at Arcade 4:3 and no replacement pictures: prepare_wide_2d returns at once (it used to do all the work
+  anyway). The menu only has Fight flashes (the other kinds are hidden settings), so Fight flashes: Arcade 4:3 now
+  sets every kind to 4:3 (hd3d.cpp), as the reply on #2 promised. Tested: prepare_wide_2d 0.00 ms.
+- The big-sprite colour pass runs on all cores; wide_art_key's CRC is slicing-by-8 (identical results, checked
+  against the bytewise one at start-up).
+- Results (fast PC, Quality High, mash fight): prepare_wide_2d 1.23 -> 0.30 ms; whole picture 2.8 -> 2.0 ms; on
+  full-screen-picture frames the key step 1.6 -> 0.55 ms. Arcade 4:3 everywhere: 0.
+- Checks: FATFURWA_PROBE_CHECK=1 compares the strips with full draws, pixel for pixel: 0 different in 125,000 layer
+  draws (mash fight + four playthroughs, fighters 0/3/7/10). Window screenshots every 20 frames 2000-6000: old vs new
+  within the old build's own run-to-run noise (graphics card, at most ~30 pixels of 2 million). Headless frames
+  identical. Not tried on an old processor.

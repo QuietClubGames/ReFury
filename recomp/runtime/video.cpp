@@ -238,6 +238,7 @@ u32 g_spr_px[WIDE_W * VIDEO_H];        // the big front sprites by themselves (r
 int g_spr_treat = TREAT_NONE;
 std::vector<int> g_spr_big;            // sprite numbers of the big front sprites
 u16 g_spr_prio = 0;                    // their priority group (where replacement art is put)
+bool g_edge_probe = false;            // drawing only the edge columns of the layers (draw_tilemap)
 bool g_use_layer_px = false;           // drawing the treated wide layers now
 bool g_apply_sprite_treat = false;     // draw_sprites_buffer: stretch / leave out the big front sprites
 
@@ -340,7 +341,7 @@ const u32* tilemap_clut(int tm) {
 }
 
 void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind& k, int wraparound,
-                                u8 drawformat, u8 alpha, u8 mosaic, int splitside) {
+                                u8 drawformat, u8 alpha, u8 mosaic, int splitside, int line_min_x) {
     int source_line_to_use = cliprect.min_y;
     source_line_to_use = (source_line_to_use / (mosaic + 1)) * (mosaic + 1);
 
@@ -439,14 +440,15 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
     // game leaves junk there (Cosmic Bowling: a grid over the right side, the power gauge under it), so the
     // widescreen sides get nothing from it. A full-screen picture on it is widened like any other one that stops
     // at the screen edges (prepare_wide_2d).
-    const bool pinned = !wraparound && cliprect.min_x < 0 && incxx == 0x10000 && incxy == 0 &&
+    // (line_min_x: where the whole line starts; an edge strip of it (draw_tilemap) is drawn the same way)
+    const bool pinned = !wraparound && line_min_x < 0 && incxx == 0x10000 && incxy == 0 &&
                         ((startx + (u32)source_line_to_use * (u32)incyx) >> 16) == 0;
     // Widescreen: a layer blown up at least 16 times across (no wrapping) is a solid fill, not a picture. The
     // game's flashes are one 8-pixel tile of the front layer stretched over the whole screen (tilemap columns
     // 504-511 across the 512 columns), turned white by brightening its palette. In the sides it would read the
     // tiles next to that one: empty on the left, something else on the right, so the flash stopped at the old
     // left edge and went past the right one. Outside the arcade's columns it reads the edge columns' pixels.
-    const bool blown_up = !wraparound && cliprect.min_x < 0 && incxx > 0 && incxx <= 0x1000 && incxy == 0;
+    const bool blown_up = !wraparound && line_min_x < 0 && incxx > 0 && incxx <= 0x1000 && incxy == 0;
 
     // (unsigned: the widescreen margin makes min_x negative, and these wrap like the hardware's counters)
     startx +=(u32)cliprect.min_x * (u32)incxx + (u32)source_line_to_use * (u32)incyx;
@@ -467,7 +469,8 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
                 cliprect.max_x, g2, h2);
     }
 
-    u32* dest = &g_draw[cliprect.min_y * g_stride + g_xoff + cliprect.min_x];
+    // (an edge probe draws each layer into its own picture, g_layer_px: prepare_wide_2d does them all in one pass)
+    u32* dest = &(g_edge_probe ? g_layer_px[tm] : g_draw)[cliprect.min_y * g_stride + g_xoff + cliprect.min_x];
     u32 cx = startx, cy = starty;
     // Mosaic blocks are counted from screen x = 0: when the line starts in the widescreen margin,
     // skip to the first block boundary so the blocks on screen stay where they are.
@@ -517,13 +520,29 @@ void draw_tilemap(int tm, int line) {
     Rect clip = g_visarea;
     clip.min_y = clip.max_y = line;
     clip.min_x -= g_ext; clip.max_x += g_ext;      // widescreen margins (0 normally)
+    // g_edge_probe (prepare_wide_2d): only the columns stops_at_edges looks at, 8 each side of both screen edges.
+    // A pixel depends only on its own column, except with mosaic, where it repeats the one at the start of its
+    // block. Blocks are counted from the start of the drawing, or from x = 0 when that is in the margin
+    // (tilemap_draw_roz_core_line), so a strip starts on a block boundary and comes out as in a full draw.
+    auto core = [&](Rect r, int side) {
+        if (g_edge_probe) {
+            const int q = mosaic + 1, base = r.min_x >= 0 ? r.min_x : 0;
+            for (int x0 : {-8, VIDEO_W - 8}) {
+                const int x1 = x0 + 15;
+                if (x0 >= base) x0 = base + (x0 - base) / q * q;
+                Rect c = r;
+                c.min_x = std::max(r.min_x, x0); c.max_x = std::min(r.max_x, x1);
+                if (c.min_x <= c.max_x) tilemap_draw_roz_core_line(c, tm, k, wrap, get_blend_mode(tm), 0x80, mosaic, side, r.min_x);
+            }
+        } else tilemap_draw_roz_core_line(r, tm, k, wrap, get_blend_mode(tm), 0x80, mosaic, side, r.min_x);
+    };
     if (m_videoregs[0x00] & 1) {   // "split" mode: two halves with different scroll offsets
         Rect r = clip; r.min_x = 256; r.max_x = std::min(511, g_visarea.max_x) + g_ext;
-        tilemap_draw_roz_core_line(r, tm, k, wrap, get_blend_mode(tm), 0x80, mosaic, 1);
+        core(r, 1);
         r.min_x = -g_ext; r.max_x = 255;
-        tilemap_draw_roz_core_line(r, tm, k, wrap, get_blend_mode(tm), 0x80, mosaic, 2);
+        core(r, 2);
     } else {
-        tilemap_draw_roz_core_line(clip, tm, k, wrap, get_blend_mode(tm), 0x80, mosaic, 0);
+        core(clip, 0);
     }
 }
 
@@ -1338,13 +1357,24 @@ void widen_buffer(u32* buf, float k, int mode) {
 
 // Decide this frame's treatment of every tilemap layer and of the big front sprites (see g_widen2d_wanted).
 // Leaves g_sprite_jobs as the normal sprite list. true = something is treated.
+static bool PicProfOn() { static const bool v = getenv("FATFURWA_PICPROF") != nullptr; return v; }
+double g_pw_t[8];   // (FATFURWA_PICPROF) prepare_wide_2d: layers, sprite buffer, rest, big draw, big colour, frames with big
 bool prepare_wide_2d() {
+    const bool prof = PicProfOn();
+    auto pw0 = prof ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    auto pw_mark = [&](int i) {
+        if (!prof) return;
+        const auto n = std::chrono::steady_clock::now(); g_pw_t[i] += std::chrono::duration<double>(n - pw0).count(); pw0 = n;
+    };
     for (int& t : g_layer_treat) t = TREAT_NONE;
     g_spr_treat = TREAT_NONE;
     g_spr_big.clear();
     const float k = video_wide_factor();
     if (!g_widen2d_wanted || !g_arena || k <= 1.001f) return false;
     const bool art = wide_art_active();
+    // Every kind left at Arcade 4:3 and no replacement pictures: nothing can be treated, so nothing to look at.
+    if (!art && std::all_of(g_widen2d_mode, g_widen2d_mode + 8, [](int m) { return m == 0; })) return false;
+    static const bool probe_check = getenv("FATFURWA_PROBE_CHECK") != nullptr;
     bool any = false;
     u32* const keep_draw = g_draw;
     const int keep_stride = g_stride, keep_xoff = g_xoff, keep_ext = g_ext;
@@ -1353,6 +1383,23 @@ bool prepare_wide_2d() {
     // a layer counts if it is on in either part, and is drawn the way the screen draws it.
     const bool split_now = g_split_row > g_visarea.min_y && g_split_row <= g_visarea.max_y;
     static int s_layer;
+    // The edge columns of all the layers, for the look at the edges below (one pass over the lines).
+    const bool probed = !art;
+    static u32 (*probe_copy)[WIDE_W * VIDEO_H] = probe_check ? new u32[4][WIDE_W * VIDEO_H] : nullptr;
+    if (probed) {
+        g_stride = WIDE_W; g_xoff = WIDE_M; g_ext = WIDE_M; g_over_mode = true;
+        g_edge_probe = true;
+        run_split_lines([](int y) {
+            for (int j = 0; j < 4; j++) {
+                u32* row = &g_layer_px[j][y * WIDE_W];
+                memset(row + WIDE_M - 8, 0, 16 * sizeof(u32));
+                memset(row + WIDE_M + VIDEO_W - 8, 0, 16 * sizeof(u32));
+                draw_tilemap(j, y);   // (into g_layer_px[j]: see tilemap_draw_roz_core_line)
+            }
+        });
+        g_edge_probe = false;
+        if (probe_check) memcpy(probe_copy, g_layer_px, sizeof g_layer_px);   // (checked against full draws below)
+    }
     for (int j = 0; j < 4; j++) {
         u16 regs = get_tileregs(j);
         if (split_now && !((regs >> 6) & 1)) {
@@ -1360,10 +1407,41 @@ bool prepare_wide_2d() {
         }
         if (!((regs >> 6) & 1)) continue;
         u32* buf = g_layer_px[j];
-        memset(buf, 0, sizeof g_layer_px[j]);
         g_draw = buf; g_stride = WIDE_W; g_xoff = WIDE_M; g_ext = WIDE_M; g_over_mode = true;
         s_layer = j;
+        // Without a replacement picture, a layer is only treated if it stops dead at the screen edges. Most don't
+        // (the stage scenery runs on), so look at the edge columns first and draw the whole layer only if it does:
+        // drawing every layer in full each frame was the slowest part of a widescreen fight on older processors
+        // (GitHub ReFury #2).
+        // (The edge columns of every layer were drawn above, in one go.)
+        if (probed && !probe_check && !stops_at_edges(buf, !stage_scenery_regs(regs)) && !getenv("FATFURWA_WIDE_TEST")) continue;
+        memset(buf, 0, sizeof g_layer_px[j]);
         run_split_lines([](int y) { draw_tilemap(s_layer, y); });
+        if (probe_check && !art) {   // (FATFURWA_PROBE_CHECK) the edge columns alone give the same answer?
+            const u32* const strip = probe_copy[j];
+            static unsigned checked = 0, differ = 0;
+            checked++;
+            bool same = stops_at_edges(strip, !stage_scenery_regs(regs)) == stops_at_edges(buf, !stage_scenery_regs(regs));
+            for (int y = g_visarea.min_y; y <= g_visarea.max_y && same; y++)
+                for (const int x0 : {WIDE_M - 8, WIDE_M + VIDEO_W - 8})
+                    if (memcmp(&strip[y * WIDE_W + x0], &buf[y * WIDE_W + x0], 16 * sizeof(u32))) same = false;
+            if (!same) {
+                differ++;
+                static int shown = 0;
+                if (shown++ < 12) {
+                    int fy = -1, fx = -1;
+                    for (int y = g_visarea.min_y; y <= g_visarea.max_y && fy < 0; y++)
+                        for (int x = 0; x < WIDE_W; x++)
+                            if ((x >= WIDE_M - 8 && x < WIDE_M + 8) || (x >= WIDE_M + VIDEO_W - 8 && x < WIDE_M + VIDEO_W + 8))
+                                if (strip[y * WIDE_W + x] != buf[y * WIDE_W + x]) { fy = y; fx = x - WIDE_M; break; }
+                    fprintf(stderr, "[probe diff] frame %u L%d regs %04X live %04X split %d vr0 %08X decide %d/%d first y %d x %d strip %08X full %08X\n",
+                            hw_frame_number(), j, regs, get_tileregs(j), (int)split_now, m_videoregs[0],
+                            (int)stops_at_edges(strip, !stage_scenery_regs(regs)), (int)stops_at_edges(buf, !stage_scenery_regs(regs)),
+                            fy, fx, fy >= 0 ? strip[fy * WIDE_W + fx + WIDE_M] : 0, fy >= 0 ? buf[fy * WIDE_W + fx + WIDE_M] : 0);
+                }
+            }
+            if (checked % 600 == 0) fprintf(stderr, "[probe check] %u layers checked, %u differ\n", checked, differ);
+        }
         int aw = 0;
         const u32* a = art ? wide_art_find(wide_art_key(buf + WIDE_M, WIDE_W), &aw) : nullptr;
         if (a) {
@@ -1379,24 +1457,31 @@ bool prepare_wide_2d() {
     }
     g_draw = keep_draw; g_stride = keep_stride; g_xoff = keep_xoff; g_ext = keep_ext; g_over_mode = keep_over;
 
+    pw_mark(0);
     // The big front sprites, drawn by themselves (with the wide margins) to see whether they stop dead.
     draw_sprites_buffer();
+    pw_mark(1);
     std::vector<SpriteJob> big;
     int prio_count[8] = {};
     for (const SpriteJob& j : g_sprite_jobs)
         if (is_big_front_sprite(j)) { big.push_back(j); g_spr_big.push_back(j.currentsprite); prio_count[(j.group >> 12) & 7]++; }
     if (!big.empty()) {
+        g_pw_t[5] += 1;
         g_sprite_jobs.swap(big);
         memset(m_sprite_bitmap, 0, sizeof(m_sprite_bitmap));
         for (auto& z : m_sprite_zbuffer) z = g_sprite_zsort ? 0x0000 : 0x07ff;
         run_lines(g_visarea.min_y, g_visarea.max_y, draw_sprites_line);
         g_sprite_jobs.swap(big);
+        pw_mark(3);
         const u8 spriteblendtype = (m_tcram[0x4c / 4] >> 16) & 1;
-        for (int i = 0; i < WIDE_W * VIDEO_H; i++) {
-            const u16 px = m_sprite_bitmap[i];
-            g_spr_px[i] = (px & 0x0fff) ? ((pal_main[px & 0x0fff] & 0xFFFFFFu) |
-                                           (!(px & 0x8000) ? OVER_OPAQUE : spriteblendtype ? OVER_HALF : OVER_ADD)) : 0;
-        }
+        run_lines(0, VIDEO_H - 1, [spriteblendtype](int y) {   // (a line each, spread over the processor's cores)
+            for (int i = y * WIDE_W; i < (y + 1) * WIDE_W; i++) {
+                const u16 px = m_sprite_bitmap[i];
+                g_spr_px[i] = (px & 0x0fff) ? ((pal_main[px & 0x0fff] & 0xFFFFFFu) |
+                                               (!(px & 0x8000) ? OVER_OPAQUE : spriteblendtype ? OVER_HALF : OVER_ADD)) : 0;
+            }
+        });
+        pw_mark(4);
         g_spr_prio = (u16)((std::max_element(prio_count, prio_count + 8) - prio_count) << 12);
         int aw = 0;
         const u32* a = art ? wide_art_find(wide_art_key(g_spr_px + WIDE_M, WIDE_W), &aw) : nullptr;
@@ -1415,8 +1500,30 @@ bool prepare_wide_2d() {
         }
     }
     if (g_spr_treat == TREAT_NONE) g_spr_big.clear();
+    pw_mark(2);
     return any;
 }
+
+// Diagnostics (env FATFURWA_PICPROF): the time each step of a widescreen picture takes, averaged over 600 frames.
+struct PicProf {
+    static bool on() { static const bool v = getenv("FATFURWA_PICPROF") != nullptr; return v; }
+    double t[8] = {}; int n = 0;
+    std::chrono::steady_clock::time_point last;
+    void start() { if (on()) last = std::chrono::steady_clock::now(); }
+    void mark(int i) { if (!on()) return; const auto now = std::chrono::steady_clock::now(); t[i] += std::chrono::duration<double>(now - last).count(); last = now; }
+    void frame() {
+        if (!on() || ++n < 600) return;
+        static const char* names[8] = {"setup", "prepare_wide_2d", "sprites", "back wide", "3D+front", "hud sprites", "back again", "front wide"};
+        fprintf(stderr, "[picprof]");
+        for (int i = 0; i < 8; i++) fprintf(stderr, " %s %.2f", names[i], t[i] * 1000 / n);
+        extern double g_pw_t[8];
+        fprintf(stderr, " ms | wide2d: layers %.2f sprites %.2f big: draw %.2f colour %.2f rest %.2f (frames with big %d)\n", g_pw_t[0] * 1000 / n, g_pw_t[1] * 1000 / n, g_pw_t[3] * 1000 / n, g_pw_t[4] * 1000 / n, g_pw_t[2] * 1000 / n, (int)g_pw_t[5]);
+        for (double& x : g_pw_t) x = 0;
+        for (double& x : t) x = 0;
+        n = 0;
+    }
+};
+static PicProf g_picprof;
 
 void screen_update(bool split) {
     g_layers_ok = false;
@@ -1496,10 +1603,14 @@ void screen_update(bool split) {
         static const bool why = getenv("FATFURWA_LETTERBOX") != nullptr;
         if (why) fprintf(stderr, "[letterbox] frame %u: 4:3\n", hw_frame_number());
     }
+    g_picprof.start();
     extract_art();
+    g_picprof.mark(0);
     const bool treat2d = wide && prepare_wide_2d();
+    g_picprof.mark(1);
 
     draw_sprites_buffer();
+    g_picprof.mark(2);
     if ((m_tcram[0x24 / 4] >> 17) & 1) return;
 
     if (wide) {
@@ -1509,8 +1620,10 @@ void screen_update(bool split) {
         run_split_lines(draw_back_line);
         draw_to_picture();
         for (int y = 0; y < VIDEO_H; y++) memcpy(&g_bitmap[y * VIDEO_W], &g_below_w[y * WIDE_W + WIDE_M], VIDEO_W * sizeof(u32));
+        g_picprof.mark(3);
         draw_3d_layer();
         draw_front_layers();
+        g_picprof.mark(4);
         // HUD at the screen edges: the sprites once more, with the fight display's side parts moved
         // out, for the wide front layer only (the normal picture above is finished and untouched).
         // Widened full-screen 2D pictures: the same, with the big front sprites stretched or left out,
@@ -1518,12 +1631,14 @@ void screen_update(bool split) {
         const int hud = (g_hud_shift_wanted > 0 && g_arena) ? std::min(g_hud_shift_wanted, WIDE_M) : 0;
         g_apply_sprite_treat = treat2d;
         if (hud || treat2d) draw_sprites_buffer(hud);
+        g_picprof.mark(5);
         g_use_layer_px = treat2d;
         if (treat2d) {                       // the back layers again, wide, treated
             for (auto& p : g_below_w) p = fill;
             draw_to_wide(g_below_w);
             run_split_lines(draw_back_line);
         }
+        g_picprof.mark(6);
         memset(g_over_w, 0, sizeof(g_over_w));
         draw_to_wide(g_over_w); g_over_mode = true;
         draw_front_layers();
@@ -1532,6 +1647,8 @@ void screen_update(bool split) {
         draw_to_picture();
         log_wide_overlays(fill);
         g_layers_ok = true;
+        g_picprof.mark(7);
+        g_picprof.frame();
         return;
     }
 

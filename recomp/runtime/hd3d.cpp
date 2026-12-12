@@ -573,7 +573,9 @@ bool hd_draw_frame(ID3D11RenderTargetView* target, int vx, int vy, int vw, int v
         video_set_wide_layers(widescreen, shift);
         static const bool force2d = getenv("FATFURWA_WIDE2D_OFF") == nullptr;
         int modes[8];
-        for (int i = 0; i < 8; i++) modes[i] = fe_setting_wide_2d_kind(i);
+        // "Fight flashes: Arcade 4:3" in the menu leaves every full-screen picture at the arcade's size (the kinds
+        // with their own settings too: sword clash, round won...), so nothing is looked at (prepare_wide_2d; GitHub #2).
+        for (int i = 0; i < 8; i++) modes[i] = fe_setting_wide_2d() ? fe_setting_wide_2d_kind(i) : 0;
         video_set_widen_2d(widescreen && force2d, modes);
     }
 

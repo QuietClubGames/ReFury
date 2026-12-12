@@ -22,8 +22,26 @@ namespace {
 
 uint32_t g_crc_table[256];
 
-uint32_t crc32(uint32_t crc, const uint8_t* p, size_t n) {
+// The same CRC-32, 8 bytes a step ("slicing by 8"): the same results, several times faster. The picture keys
+// (wide_art_key) are a CRC of the whole picture, worked out every frame a full-screen picture is on in a widescreen
+// fight; a byte at a time that was the slowest part of those frames on older processors (GitHub ReFury #2).
+uint32_t g_crc8[8][256];
+bool g_crc8_ok = false;
+uint32_t crc32_bytewise(uint32_t crc, const uint8_t* p, size_t n) {
     crc = ~crc;
+    while (n--) crc = g_crc_table[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
+    return ~crc;
+}
+uint32_t crc32(uint32_t crc, const uint8_t* p, size_t n) {
+    if (!g_crc8_ok) return crc32_bytewise(crc, p, n);
+    crc = ~crc;
+    for (; n >= 8; n -= 8, p += 8) {
+        uint32_t lo, hi;
+        memcpy(&lo, p, 4); memcpy(&hi, p + 4, 4);   // (little-endian, as every PC this runs on)
+        lo ^= crc;
+        crc = g_crc8[7][lo & 0xFF] ^ g_crc8[6][(lo >> 8) & 0xFF] ^ g_crc8[5][(lo >> 16) & 0xFF] ^ g_crc8[4][lo >> 24] ^
+              g_crc8[3][hi & 0xFF] ^ g_crc8[2][(hi >> 8) & 0xFF] ^ g_crc8[1][(hi >> 16) & 0xFF] ^ g_crc8[0][hi >> 24];
+    }
     while (n--) crc = g_crc_table[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
     return ~crc;
 }
@@ -58,6 +76,20 @@ void scan() {
         uint32_t c = i;
         for (int k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
         g_crc_table[i] = c;
+    }
+    for (int i = 0; i < 256; i++) {
+        g_crc8[0][i] = g_crc_table[i];
+        for (int t = 1; t < 8; t++) g_crc8[t][i] = (g_crc8[t - 1][i] >> 8) ^ g_crc_table[g_crc8[t - 1][i] & 0xFF];
+    }
+    {   // Check it against the byte-at-a-time CRC before using it (any length, any start).
+        uint8_t test[1031];
+        uint32_t r = 12345;
+        for (uint8_t& b : test) { r = r * 1103515245u + 12345u; b = (uint8_t)(r >> 16); }
+        g_crc8_ok = true;
+        for (size_t off = 0; off < 9 && g_crc8_ok; off++)
+            for (size_t n : {(size_t)0, (size_t)1, (size_t)7, (size_t)8, (size_t)9, (size_t)1000})
+                if (crc32(0x1234u * (uint32_t)n, test + off, n) != crc32_bytewise(0x1234u * (uint32_t)n, test + off, n)) g_crc8_ok = false;
+        if (!g_crc8_ok) fprintf(stderr, "[wide art] fast CRC check failed: using the slow one\n");
     }
 #ifdef _WIN32
     const std::string dir = art_dir();

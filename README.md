@@ -90,7 +90,7 @@ into the background or the foreground, an arcade mode ending in Geese Tower, and
 - 64-bit Windows 10 or 11.
 - A graphics card with Direct3D 11.
 - Your own `fatfurwa.zip` and `hng64.zip` (see the note at the top).
-- About 500 MB of free disk space while installing. The installed game takes about 250 MB.
+- About 500 MB of free disk space while installing. The installed game takes about 95 MB.
 - A keyboard, or game controllers: Xbox, PlayStation, Switch, 8BitDo, Saturn / Genesis adapters, arcade sticks and
   most other USB pads.
 
@@ -100,10 +100,12 @@ into the background or the foreground, an arcade mode ending in Geese Tower, and
 2. Run **`Setup.exe`**.
 3. Choose your `fatfurwa.zip` and `hng64.zip` and where to install, then press **Install**.
 
-Setup checks the ROMs, builds the game from them on your PC and adds desktop and Start menu shortcuts. It
+Setup checks the ROMs, builds the game from them on your PC and adds desktop and Start menu shortcuts and
+an entry in Windows' installed programs (Apps & features); untick any of the three to skip it. It
 takes a minute or two. No administrator rights are needed and nothing is downloaded: everything Setup uses
 is in the folder you unzipped, which you can delete afterwards. Setup also makes the game's icon (Terry) from
-your own ROMs, so the download holds none of the game's artwork.
+your own ROMs, so the download holds none of the game's artwork. It keeps a copy of your two zips in the
+game's `roms` folder, and the game reads them from there as it starts (the whole install is about 95 MB).
 
 Any MAME version's sets work as long as they are complete: Setup finds the files it needs by checksum,
 whatever they are named. `hng64.zip` must include the I/O board file `tmp87ph40an.bin`.
@@ -120,8 +122,9 @@ the arcade's saved records are kept.
 
 ### Uninstalling
 
-**Windows Settings → Apps → ReFury → Uninstall**, or run `Uninstall.exe` in the install folder. It asks
-whether to keep your settings, and removes only the game's own files.
+**Windows Settings → Apps → ReFury → Uninstall**, or run `Uninstall.exe` in the install folder (the
+only way if you unticked the Apps & features entry). It asks whether to keep your settings, and removes only
+the game's own files.
 
 ## How to play
 
@@ -339,6 +342,7 @@ game, your controls to the other player.
 | `settings.ini` | The pause menu's settings |
 | `controls.ini` | Keys, controller buttons and schemes. It can be edited by hand; the comments at its top explain it |
 | `nvram.bin` | The arcade's own save memory: operator settings and high scores |
+| `roms\` | Copies of your `fatfurwa.zip` and `hng64.zip`, and `zips.txt`, Setup's list of what is where in them |
 | `menu_art.png` | Optional: put your own picture here to use it behind the pause menu |
 | `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
 | `fatfurwa.log` | What happened in the last run. `fatfurwa.old.log` is the run before |

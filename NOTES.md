@@ -1149,3 +1149,19 @@ FATFURWA_WIDE2D_OFF=1. Their log: processor-bound (game 18-19 ms against 16.8; g
   draws (mash fight + four playthroughs, fighters 0/3/7/10). Window screenshots every 20 frames 2000-6000: old vs new
   within the old build's own run-to-run noise (graphics card, at most ~30 pixels of 2 million). Headless frames
   identical. Not tried on an old processor.
+
+## 2026-12-21: play from the zips, and Setup's Apps & features tickbox (uncommitted, not released)
+
+- **ROMs stay zipped**: Setup copies the player's `fatfurwa.zip` and `hng64.zip` into the install's `roms` folder
+  and writes `roms/zips.txt` (ROM file, zip, its name in the zip). The game unpacks what it needs into memory at
+  start (`runtime/romfs.cpp`: its own zip reader and Deflate decoder, no outside library). A ROM file on disk is
+  still read from disk (development tree, older installs). Setup only drops the unpacked folders after the
+  installed game has started from the zips (120 headless frames); if that fails, or an entry is packed with
+  something other than Deflate, it keeps them unpacked as before. Uninstall removes the copies.
+- Ported from ReSho 64 2 (same day). Tests (silent): frames 600/1500/2999 byte-identical from zips and from
+  unpacked ROMs; start-up 1.08 s from zips against 0.55 s; install 95 MB (was 200 MB); updating an old unpacked
+  install leaves only the zips and keeps settings.ini; uninstall removes the folder.
+- Uninstall also deletes `SDL2.dll` and `gamecontrollerdb.txt` now: they were left behind since controller support
+  came in (ReSho 64 already had them in its list).
+- **Setup tickbox** "Apps & features entry": ticked by default; unticked = no registry entry (`/noregister` starts
+  it unticked); Uninstall.exe is always left in the game folder.

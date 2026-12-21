@@ -351,7 +351,7 @@ WHAT YOU NEED
     fatfurwa.zip   Fatal Fury: Wild Ambition / Garou Densetsu: Wild Ambition (rev. A)
     hng64.zip      the Hyper Neo Geo 64 system ROMs (it must include tmp87ph40an.bin)
   Any MAME version's sets work if they are complete: Setup finds the files by checksum, whatever their names.
-- About 600 MB of free disk space while installing. The installed game takes about 160 MB.
+- About 600 MB of free disk space while installing. The installed game takes about 95 MB.
 
 
 INSTALL
